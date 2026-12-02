@@ -1,0 +1,33 @@
+import express, { type NextFunction, type Request, type Response } from 'express';
+import cors from 'cors';
+import type { DB } from './db.js';
+import { HttpError, requireAuth } from './auth.js';
+import { authRoutes } from './routes/auth.js';
+import { routineRoutes } from './routes/routines.js';
+import { crewRoutes } from './routes/crews.js';
+import { sessionRoutes, setRoutes } from './routes/sessions.js';
+import { noopEvents, type Events } from './util.js';
+
+export function createApp(db: DB, events: Events = noopEvents) {
+  const app = express();
+  app.use(cors());
+  app.use(express.json({ limit: '200kb' }));
+
+  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.use('/api/auth', authRoutes(db));
+  app.use('/api/routines', requireAuth, routineRoutes(db));
+  app.use('/api/crews', requireAuth, crewRoutes(db, events));
+  app.use('/api/sessions', requireAuth, sessionRoutes(db, events));
+  app.use('/api/sets', requireAuth, setRoutes(db, events));
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof SyntaxError) return res.status(400).json({ error: 'Invalid JSON' });
+    console.error(err);
+    res.status(500).json({ error: 'Something went wrong' });
+  });
+
+  return app;
+}

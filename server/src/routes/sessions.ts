@@ -1,0 +1,331 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import type { DB } from '../db.js';
+import { HttpError } from '../auth.js';
+import { idParam, nowIso, parse, type Events } from '../util.js';
+import { loadRoutine } from './routines.js';
+
+type SessionRow = {
+  id: number; user_id: number; routine_id: number | null; day_id: number | null; routine_name: string;
+  day_name: string; started_at: string; finished_at: string | null; current_exercise_id: number | null;
+  rest_ends_at: string | null; notes: string;
+};
+type SetRow = {
+  id: number; session_exercise_id: number; set_number: number; reps: number; weight: number;
+  rest_seconds: number | null; completed_at: string;
+};
+
+const secondsBetween = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 1000));
+
+function sessionRow(db: DB, id: number, userId: number): SessionRow {
+  const s = db.prepare('SELECT * FROM workout_sessions WHERE id = ? AND user_id = ?').get(id, userId) as
+    | SessionRow
+    | undefined;
+  if (!s) throw new HttpError(404, 'Workout not found');
+  return s;
+}
+
+/** Sets of the same exercise (by name) from this user's most recent finished workout before `before`. */
+function previousSets(db: DB, userId: number, name: string, before: string) {
+  const prev = db
+    .prepare(
+      `SELECT se.id FROM session_exercises se JOIN workout_sessions s ON s.id = se.session_id
+       WHERE s.user_id = ? AND s.finished_at IS NOT NULL AND se.name = ? COLLATE NOCASE AND s.started_at < ?
+         AND EXISTS (SELECT 1 FROM set_logs l WHERE l.session_exercise_id = se.id)
+       ORDER BY s.started_at DESC LIMIT 1`,
+    )
+    .get(userId, name, before) as { id: number } | undefined;
+  if (!prev) return [];
+  return (
+    db.prepare('SELECT reps, weight FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number').all(prev.id) as {
+      reps: number; weight: number;
+    }[]
+  );
+}
+
+export function loadSession(db: DB, id: number, userId: number) {
+  const s = sessionRow(db, id, userId);
+  const exercises = db.prepare('SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position').all(id) as any[];
+  const setStmt = db.prepare('SELECT * FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number');
+  return {
+    id: s.id,
+    routineId: s.routine_id,
+    dayId: s.day_id,
+    routineName: s.routine_name,
+    dayName: s.day_name,
+    startedAt: s.started_at,
+    finishedAt: s.finished_at,
+    currentExerciseId: s.current_exercise_id,
+    restEndsAt: s.rest_ends_at,
+    notes: s.notes,
+    exercises: exercises.map((e) => ({
+      id: e.id,
+      position: e.position,
+      name: e.name,
+      machine: e.machine,
+      targetSets: e.target_sets,
+      targetReps: e.target_reps,
+      targetWeight: e.target_weight,
+      restSeconds: e.rest_seconds,
+      previous: previousSets(db, userId, e.name, s.started_at),
+      sets: (setStmt.all(e.id) as SetRow[]).map((l) => ({
+        id: l.id,
+        setNumber: l.set_number,
+        reps: l.reps,
+        weight: l.weight,
+        restSeconds: l.rest_seconds,
+        completedAt: l.completed_at,
+      })),
+    })),
+  };
+}
+
+/** Closes the open rest period: the latest set without a rest value gets the real elapsed time. */
+function closeRest(db: DB, sessionId: number, at: string) {
+  const last = db
+    .prepare(
+      `SELECT l.* FROM set_logs l JOIN session_exercises se ON se.id = l.session_exercise_id
+       WHERE se.session_id = ? ORDER BY l.completed_at DESC, l.id DESC LIMIT 1`,
+    )
+    .get(sessionId) as SetRow | undefined;
+  if (last && last.rest_seconds === null) {
+    db.prepare('UPDATE set_logs SET rest_seconds = ? WHERE id = ?').run(secondsBetween(last.completed_at, at), last.id);
+  }
+  db.prepare('UPDATE workout_sessions SET rest_ends_at = NULL WHERE id = ?').run(sessionId);
+}
+
+function assertActive(s: SessionRow) {
+  if (s.finished_at) throw new HttpError(409, 'This workout is already finished');
+}
+
+export function sessionRoutes(db: DB, events: Events) {
+  const r = Router();
+
+  /** History: finished workouts, newest first, with summary numbers. */
+  r.get('/', (req, res) => {
+    const limit = Math.min(Number(req.query.limit) || 50, 200);
+    const rows = db
+      .prepare(
+        `SELECT s.id, s.routine_name, s.day_name, s.started_at, s.finished_at,
+           (SELECT COUNT(*) FROM session_exercises se WHERE se.session_id = s.id
+              AND EXISTS (SELECT 1 FROM set_logs l WHERE l.session_exercise_id = se.id)) AS exercise_count,
+           (SELECT COUNT(*) FROM set_logs l JOIN session_exercises se ON se.id = l.session_exercise_id
+              WHERE se.session_id = s.id) AS set_count,
+           (SELECT COALESCE(SUM(l.reps * l.weight), 0) FROM set_logs l JOIN session_exercises se ON se.id = l.session_exercise_id
+              WHERE se.session_id = s.id) AS volume
+         FROM workout_sessions s WHERE s.user_id = ? AND s.finished_at IS NOT NULL
+         ORDER BY s.started_at DESC LIMIT ?`,
+      )
+      .all(req.user!.id, limit) as any[];
+    res.json(
+      rows.map((x) => ({
+        id: x.id,
+        routineName: x.routine_name,
+        dayName: x.day_name,
+        startedAt: x.started_at,
+        finishedAt: x.finished_at,
+        durationSeconds: secondsBetween(x.started_at, x.finished_at),
+        exerciseCount: x.exercise_count,
+        setCount: x.set_count,
+        volume: x.volume,
+      })),
+    );
+  });
+
+  r.get('/active', (req, res) => {
+    const s = db
+      .prepare('SELECT id FROM workout_sessions WHERE user_id = ? AND finished_at IS NULL ORDER BY id DESC LIMIT 1')
+      .get(req.user!.id) as { id: number } | undefined;
+    res.json(s ? loadSession(db, s.id, req.user!.id) : null);
+  });
+
+  r.post('/', (req, res) => {
+    const me = req.user!.id;
+    const { routineId, dayId } = parse(
+      z.object({ routineId: z.number().int().positive(), dayId: z.number().int().positive() }),
+      req.body,
+    );
+    const active = db.prepare('SELECT id FROM workout_sessions WHERE user_id = ? AND finished_at IS NULL').get(me);
+    if (active) throw new HttpError(409, 'You already have a workout in progress. Finish or discard it first.');
+    const routine = loadRoutine(db, routineId, me);
+    const day = routine.days.find((d) => d.id === dayId);
+    if (!day) throw new HttpError(404, 'Day not found in routine');
+
+    const id = db.transaction(() => {
+      const id = Number(
+        db
+          .prepare(
+            `INSERT INTO workout_sessions (user_id, routine_id, day_id, routine_name, day_name, started_at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .run(me, routine.id, day.id, routine.name, day.name, nowIso()).lastInsertRowid,
+      );
+      let firstExId: number | null = null;
+      day.exercises.forEach((e, i) => {
+        const exId = Number(
+          db
+            .prepare(
+              `INSERT INTO session_exercises (session_id, position, name, machine, target_sets, target_reps, target_weight, rest_seconds)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            )
+            .run(id, i, e.name, e.machine, e.sets, e.targetReps, e.targetWeight, e.restSeconds).lastInsertRowid,
+        );
+        firstExId ??= exId;
+      });
+      db.prepare('UPDATE workout_sessions SET current_exercise_id = ? WHERE id = ?').run(firstExId, id);
+      return id;
+    })();
+    events.presenceChanged(me);
+    res.status(201).json(loadSession(db, id, me));
+  });
+
+  r.get('/:id', (req, res) => res.json(loadSession(db, idParam(req.params.id), req.user!.id)));
+
+  /** Switch current exercise / adjust rest timer. */
+  r.patch('/:id', (req, res) => {
+    const me = req.user!.id;
+    const s = sessionRow(db, idParam(req.params.id), me);
+    assertActive(s);
+    const body = parse(
+      z.object({
+        currentExerciseId: z.number().int().positive().optional(),
+        addRestSeconds: z.number().int().min(-600).max(600).optional(),
+        notes: z.string().max(1000).optional(),
+      }),
+      req.body,
+    );
+    if (body.currentExerciseId !== undefined) {
+      const ok = db
+        .prepare('SELECT 1 FROM session_exercises WHERE id = ? AND session_id = ?')
+        .get(body.currentExerciseId, s.id);
+      if (!ok) throw new HttpError(400, 'Exercise is not part of this workout');
+      db.prepare('UPDATE workout_sessions SET current_exercise_id = ? WHERE id = ?').run(body.currentExerciseId, s.id);
+    }
+    if (body.addRestSeconds !== undefined && s.rest_ends_at) {
+      const ends = new Date(Date.parse(s.rest_ends_at) + body.addRestSeconds * 1000).toISOString();
+      db.prepare('UPDATE workout_sessions SET rest_ends_at = ? WHERE id = ?').run(ends, s.id);
+    }
+    if (body.notes !== undefined) db.prepare('UPDATE workout_sessions SET notes = ? WHERE id = ?').run(body.notes, s.id);
+    events.presenceChanged(me);
+    res.json(loadSession(db, s.id, me));
+  });
+
+  /** Mark a set as done → starts the rest timer. */
+  r.post('/:id/sets', (req, res) => {
+    const me = req.user!.id;
+    const s = sessionRow(db, idParam(req.params.id), me);
+    assertActive(s);
+    const body = parse(
+      z.object({
+        sessionExerciseId: z.number().int().positive(),
+        reps: z.number().int().min(0).max(500),
+        weight: z.number().min(0).max(2000),
+      }),
+      req.body,
+    );
+    const ex = db
+      .prepare('SELECT * FROM session_exercises WHERE id = ? AND session_id = ?')
+      .get(body.sessionExerciseId, s.id) as any;
+    if (!ex) throw new HttpError(400, 'Exercise is not part of this workout');
+
+    const now = nowIso();
+    db.transaction(() => {
+      closeRest(db, s.id, now);
+      const { n } = db.prepare('SELECT COUNT(*) AS n FROM set_logs WHERE session_exercise_id = ?').get(ex.id) as {
+        n: number;
+      };
+      db.prepare(
+        'INSERT INTO set_logs (session_exercise_id, set_number, reps, weight, completed_at) VALUES (?, ?, ?, ?, ?)',
+      ).run(ex.id, n + 1, body.reps, body.weight, now);
+      const restEnds = new Date(Date.parse(now) + ex.rest_seconds * 1000).toISOString();
+      db.prepare('UPDATE workout_sessions SET rest_ends_at = ?, current_exercise_id = ? WHERE id = ?').run(
+        ex.rest_seconds > 0 ? restEnds : null,
+        ex.id,
+        s.id,
+      );
+    })();
+    events.presenceChanged(me);
+    res.status(201).json(loadSession(db, s.id, me));
+  });
+
+  /** Stop the rest timer (skip, or "ready for next set"): records actual rest. */
+  r.post('/:id/rest/end', (req, res) => {
+    const me = req.user!.id;
+    const s = sessionRow(db, idParam(req.params.id), me);
+    assertActive(s);
+    db.transaction(() => closeRest(db, s.id, nowIso()))();
+    events.presenceChanged(me);
+    res.json(loadSession(db, s.id, me));
+  });
+
+  r.post('/:id/finish', (req, res) => {
+    const me = req.user!.id;
+    const s = sessionRow(db, idParam(req.params.id), me);
+    assertActive(s);
+    db.prepare('UPDATE workout_sessions SET finished_at = ?, rest_ends_at = NULL WHERE id = ?').run(nowIso(), s.id);
+    events.presenceChanged(me);
+    res.json(loadSession(db, s.id, me));
+  });
+
+  r.delete('/:id', (req, res) => {
+    const me = req.user!.id;
+    const s = sessionRow(db, idParam(req.params.id), me);
+    db.prepare('DELETE FROM workout_sessions WHERE id = ?').run(s.id);
+    events.presenceChanged(me);
+    res.status(204).end();
+  });
+
+  return r;
+}
+
+/** Edit / delete a single logged set (fix typos during or after a workout). */
+export function setRoutes(db: DB, events: Events) {
+  const r = Router();
+  const owned = (id: number, userId: number) => {
+    const row = db
+      .prepare(
+        `SELECT l.id, se.id AS ex_id, s.id AS session_id FROM set_logs l
+         JOIN session_exercises se ON se.id = l.session_exercise_id
+         JOIN workout_sessions s ON s.id = se.session_id WHERE l.id = ? AND s.user_id = ?`,
+      )
+      .get(id, userId) as { id: number; ex_id: number; session_id: number } | undefined;
+    if (!row) throw new HttpError(404, 'Set not found');
+    return row;
+  };
+
+  r.patch('/:id', (req, res) => {
+    const me = req.user!.id;
+    const row = owned(idParam(req.params.id), me);
+    const body = parse(
+      z.object({
+        reps: z.number().int().min(0).max(500).optional(),
+        weight: z.number().min(0).max(2000).optional(),
+        restSeconds: z.number().int().min(0).max(3600).optional(),
+      }),
+      req.body,
+    );
+    db.prepare(
+      `UPDATE set_logs SET reps = COALESCE(?, reps), weight = COALESCE(?, weight), rest_seconds = COALESCE(?, rest_seconds)
+       WHERE id = ?`,
+    ).run(body.reps ?? null, body.weight ?? null, body.restSeconds ?? null, row.id);
+    events.presenceChanged(me);
+    res.json(loadSession(db, row.session_id, me));
+  });
+
+  r.delete('/:id', (req, res) => {
+    const me = req.user!.id;
+    const row = owned(idParam(req.params.id), me);
+    db.transaction(() => {
+      db.prepare('DELETE FROM set_logs WHERE id = ?').run(row.id);
+      // Renumber remaining sets of that exercise.
+      const rest = db.prepare('SELECT id FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number').all(row.ex_id) as {
+        id: number;
+      }[];
+      rest.forEach((s, i) => db.prepare('UPDATE set_logs SET set_number = ? WHERE id = ?').run(i + 1, s.id));
+    })();
+    events.presenceChanged(me);
+    res.json(loadSession(db, row.session_id, me));
+  });
+
+  return r;
+}

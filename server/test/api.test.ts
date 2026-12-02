@@ -1,0 +1,154 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { openDb } from '../src/db.js';
+import { createApp } from '../src/app.js';
+
+let app: ReturnType<typeof createApp>;
+let presenceCalls: number[];
+
+beforeEach(() => {
+  presenceCalls = [];
+  app = createApp(openDb(':memory:'), {
+    presenceChanged: (u) => presenceCalls.push(u),
+    membershipChanged: () => {},
+  });
+});
+
+async function user(username: string) {
+  const res = await request(app).post('/api/auth/register').send({ username, password: 'secret123' });
+  expect(res.status).toBe(201);
+  const token = res.body.token as string;
+  const as = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, body?: object) =>
+    request(app)[method](url).set('Authorization', `Bearer ${token}`).send(body);
+  return { id: res.body.user.id as number, as };
+}
+
+const legDay = {
+  name: 'PPL',
+  days: [
+    {
+      name: 'Day 1 – Legs',
+      exercises: [
+        { name: 'Squat', machine: 'Rack 2', sets: 2, targetReps: 8, targetWeight: 60, restSeconds: 90 },
+        { name: 'Leg press', machine: 'Leg press #1', sets: 3, targetReps: 12, targetWeight: 120, restSeconds: 60 },
+      ],
+    },
+    { name: 'Day 2 – Full body', exercises: [] },
+  ],
+};
+
+describe('auth', () => {
+  it('registers, logs in and rejects bad passwords', async () => {
+    await user('ana');
+    expect((await request(app).post('/api/auth/login').send({ username: 'ANA', password: 'secret123' })).status).toBe(200);
+    expect((await request(app).post('/api/auth/login').send({ username: 'ana', password: 'nope123' })).status).toBe(401);
+    expect((await request(app).get('/api/routines')).status).toBe(401);
+  });
+});
+
+describe('routines', () => {
+  it('creates and edits a routine keeping ids stable', async () => {
+    const ana = await user('ana');
+    const created = await ana.as('post', '/api/routines', legDay);
+    expect(created.status).toBe(201);
+    expect(created.body.days).toHaveLength(2);
+    const squatId = created.body.days[0].exercises[0].id;
+
+    const edited = structuredClone(created.body);
+    edited.days[0].exercises[0].targetWeight = 70;
+    edited.days.pop();
+    const put = await ana.as('put', `/api/routines/${created.body.id}`, edited);
+    expect(put.status).toBe(200);
+    expect(put.body.days).toHaveLength(1);
+    expect(put.body.days[0].exercises[0]).toMatchObject({ id: squatId, targetWeight: 70 });
+  });
+
+  it('hides private routines from other users', async () => {
+    const ana = await user('ana');
+    const bob = await user('bob');
+    const r = await ana.as('post', '/api/routines', legDay);
+    expect((await bob.as('get', `/api/routines/${r.body.id}`)).status).toBe(404);
+  });
+});
+
+describe('workout flow', () => {
+  it('logs sets, records rest, finishes and shows history with previous values', async () => {
+    const ana = await user('ana');
+    const r = (await ana.as('post', '/api/routines', legDay)).body;
+    const day = r.days[0];
+
+    const s = await ana.as('post', '/api/sessions', { routineId: r.id, dayId: day.id });
+    expect(s.status).toBe(201);
+    expect(s.body.exercises).toHaveLength(2);
+    expect((await ana.as('post', '/api/sessions', { routineId: r.id, dayId: day.id })).status).toBe(409);
+
+    const squat = s.body.exercises[0];
+    const afterSet = await ana.as('post', `/api/sessions/${s.body.id}/sets`, { sessionExerciseId: squat.id, reps: 8, weight: 60 });
+    expect(afterSet.status).toBe(201);
+    expect(afterSet.body.restEndsAt).not.toBeNull();
+
+    const afterRest = await ana.as('post', `/api/sessions/${s.body.id}/rest/end`);
+    expect(afterRest.body.restEndsAt).toBeNull();
+    expect(afterRest.body.exercises[0].sets[0].restSeconds).toBeTypeOf('number');
+
+    await ana.as('post', `/api/sessions/${s.body.id}/sets`, { sessionExerciseId: squat.id, reps: 7, weight: 62.5 });
+    expect((await ana.as('get', '/api/sessions/active')).body.id).toBe(s.body.id);
+
+    const fin = await ana.as('post', `/api/sessions/${s.body.id}/finish`);
+    expect(fin.body.finishedAt).not.toBeNull();
+    expect((await ana.as('get', '/api/sessions/active')).body).toBeNull();
+
+    const hist = await ana.as('get', '/api/sessions');
+    expect(hist.body[0]).toMatchObject({ setCount: 2, exerciseCount: 1, volume: 8 * 60 + 7 * 62.5 });
+
+    // Next workout shows what was lifted last time.
+    const s2 = await ana.as('post', '/api/sessions', { routineId: r.id, dayId: day.id });
+    expect(s2.body.exercises[0].previous).toEqual([
+      { reps: 8, weight: 60 },
+      { reps: 7, weight: 62.5 },
+    ]);
+    expect(presenceCalls.length).toBeGreaterThan(0);
+  });
+});
+
+describe('crews & sharing', () => {
+  it('shares a routine with a crew and exposes live presence', async () => {
+    const ana = await user('ana');
+    const bob = await user('bob');
+    const crew = (await ana.as('post', '/api/crews', { name: 'Morning lifters' })).body;
+    expect(crew.inviteCode).toMatch(/^[A-Z0-9]{6}$/);
+
+    const joined = await bob.as('post', '/api/crews/join', { code: crew.inviteCode.toLowerCase() });
+    expect(joined.body.members).toHaveLength(2);
+
+    // Bob can't share to a crew he isn't in.
+    const other = (await ana.as('post', '/api/crews', { name: 'Solo' })).body;
+    expect((await bob.as('post', '/api/routines', { ...legDay, crewId: other.id })).status).toBe(403);
+
+    const r = (await ana.as('post', '/api/routines', { ...legDay, crewId: crew.id })).body;
+    const bobList = (await bob.as('get', '/api/routines')).body;
+    expect(bobList.find((x: any) => x.id === r.id)).toMatchObject({ isOwner: false, ownerName: 'ana' });
+    expect((await bob.as('put', `/api/routines/${r.id}`, legDay)).status).toBe(403);
+    const copy = await bob.as('post', `/api/routines/${r.id}/copy`);
+    expect(copy.body.isOwner).toBe(true);
+
+    // Ana trains; Bob sees which machine she's on.
+    const s = (await ana.as('post', '/api/sessions', { routineId: r.id, dayId: r.days[0].id })).body;
+    await ana.as('patch', `/api/sessions/${s.id}`, { currentExerciseId: s.exercises[1].id });
+    await ana.as('post', `/api/sessions/${s.id}/sets`, { sessionExerciseId: s.exercises[1].id, reps: 12, weight: 120 });
+    const presence = (await bob.as('get', '/api/crews/presence')).body;
+    expect(presence).toHaveLength(1);
+    expect(presence[0]).toMatchObject({
+      displayName: 'ana',
+      dayName: 'Day 1 – Legs',
+      exercise: { name: 'Leg press', machine: 'Leg press #1', setsDone: 1, setsTotal: 3 },
+    });
+
+    // Bob can start a workout from Ana's shared routine.
+    expect((await bob.as('post', '/api/sessions', { routineId: r.id, dayId: r.days[0].id })).status).toBe(201);
+
+    // Leaving the crew removes access.
+    await bob.as('delete', `/api/crews/${crew.id}/members/me`);
+    expect((await bob.as('get', `/api/routines/${r.id}`)).status).toBe(404);
+  });
+});
