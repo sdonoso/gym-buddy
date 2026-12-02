@@ -146,3 +146,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .inline-num.editable { background: var(--card-2); border-color: var(--border); }
 .page > .btn.ghost { align-self: flex-start; }
 .page > .btn.ghost.danger { align-self: center; }
+
+/* Train together */
+.join-btn { margin-top: 10px; }
+.partner.compact.together { border-color: var(--accent); }
+.buddy-here { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: #10261a; border: 1px solid #1f5135; }

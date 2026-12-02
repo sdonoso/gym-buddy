@@ -13,6 +13,30 @@ export interface Presence {
   exerciseCount: number;
   totalSetsDone: number;
   totalSetsPlanned: number;
+  /** Crew-mates training in the same linked workout ("train together"). */
+  with: { userId: number; displayName: string }[];
+}
+
+/**
+ * Users (other than the owner) whose active sessions are linked with this one.
+ * Joining always points at the group's root session, so a group = root + everything joined to it.
+ */
+export function trainingBuddies(db: DB, sessionId: number): { userId: number; displayName: string }[] {
+  const s = db.prepare('SELECT id, user_id, joined_from_session_id FROM workout_sessions WHERE id = ?').get(sessionId) as
+    | { id: number; user_id: number; joined_from_session_id: number | null }
+    | undefined;
+  if (!s) return [];
+  const root = s.joined_from_session_id ?? s.id;
+  return (
+    db
+      .prepare(
+        `SELECT DISTINCT u.id AS userId, u.display_name AS displayName
+         FROM workout_sessions w JOIN users u ON u.id = w.user_id
+         WHERE (w.id = ? OR w.joined_from_session_id = ?) AND w.finished_at IS NULL AND w.user_id != ?
+         ORDER BY w.started_at`,
+      )
+      .all(root, root, s.user_id) as { userId: number; displayName: string }[]
+  );
 }
 
 /** What a user's crew-mates see while they train. Null when not training. */
@@ -48,5 +72,6 @@ export function presenceForUser(db: DB, userId: number): Presence | null {
     exerciseCount: exercises.length,
     totalSetsDone: exercises.reduce((a, e) => a + e.done, 0),
     totalSetsPlanned: exercises.reduce((a, e) => a + e.target_sets, 0),
+    with: trainingBuddies(db, s.id),
   };
 }

@@ -41,7 +41,7 @@ Status legend: ✅ done · 🚧 in progress · ⬜ todo
 | S3.3 | Sound + notification when rest ends (screen locked) | Server-scheduled Web Push; iPhone needs the app added to Home Screen | ✅ |
 | S3.4 | Edit a finished session | Fix wrong reps/weights in history | ✅ |
 | S3.5 | Deploy | Dockerfile + deploy to Fly.io/Render with persistent volume | ✅ (config ready; first deploy needs your Fly account) |
-| S3.6 | Workout with a partner on the same routine | "Join Ana's workout" starts the same day for you | ⬜ |
+| S3.6 | Workout with a partner on the same routine | "Train together" on a partner card starts their workout for you (your own weights); both see "with …" and who is on each machine | ✅ |
 | S3.7 | Supersets / drop sets | Group exercises; mark set type | ⬜ |
 | S3.8 | Server-time sync for timers | Compensate phone clock skew using server `Date` header | ✅ |
 | S3.9 | Sync my own active workout across my devices | Workout screen refreshes on `presence` for my own user | ✅ |

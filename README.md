@@ -6,6 +6,7 @@ Simple, mobile-first gym routine tracker for training **together**.
 - Run a workout: log each set, a **rest timer** starts automatically and the real rest time is saved.
 - Full **history** of every session: reps, weights, rest, duration, volume. "Last time" shown while training.
 - **Crews**: share routines with your training partners and see **live** which exercise and machine each of them is on.
+- **Train together**: join a partner's workout in one tap; see when they're resting so you can alternate on the same machine.
 - **Progress** per exercise: top-set weight and volume charts, estimated 1RM, every past set.
 - **Installable** (PWA) with **rest-over notifications** even when the phone is locked.
 

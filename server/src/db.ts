@@ -107,6 +107,10 @@ const migrations: string[] = [
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
   `,
+  /* 3 — "train together": a session can be started by joining a partner's session */ `
+  ALTER TABLE workout_sessions ADD COLUMN joined_from_session_id INTEGER REFERENCES workout_sessions(id) ON DELETE SET NULL;
+  CREATE INDEX idx_sessions_joined ON workout_sessions(joined_from_session_id);
+  `,
 ];
 
 export function openDb(path = process.env.DB_PATH ?? './gym-buddy.db'): DB {

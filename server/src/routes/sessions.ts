@@ -4,11 +4,12 @@ import type { DB } from '../db.js';
 import { HttpError } from '../auth.js';
 import { idParam, nowIso, parse, type Events } from '../util.js';
 import { loadRoutine } from './routines.js';
+import { trainingBuddies } from '../presence.js';
 
 type SessionRow = {
   id: number; user_id: number; routine_id: number | null; day_id: number | null; routine_name: string;
   day_name: string; started_at: string; finished_at: string | null; current_exercise_id: number | null;
-  rest_ends_at: string | null; notes: string;
+  rest_ends_at: string | null; notes: string; joined_from_session_id: number | null;
 };
 type SetRow = {
   id: number; session_exercise_id: number; set_number: number; reps: number; weight: number;
@@ -58,6 +59,8 @@ export function loadSession(db: DB, id: number, userId: number) {
     currentExerciseId: s.current_exercise_id,
     restEndsAt: s.rest_ends_at,
     notes: s.notes,
+    joinedFromSessionId: s.joined_from_session_id,
+    with: s.finished_at ? [] : trainingBuddies(db, s.id),
     exercises: exercises.map((e) => ({
       id: e.id,
       position: e.position,
@@ -100,6 +103,12 @@ function assertActive(s: SessionRow) {
 
 export function sessionRoutes(db: DB, events: Events) {
   const r = Router();
+
+  /** Presence of everyone in a training group changes when someone joins or leaves it. */
+  const notifyGroup = (me: number, buddies: { userId: number }[]) => {
+    events.presenceChanged(me);
+    buddies.forEach((b) => events.presenceChanged(b.userId));
+  };
 
   /** History: finished workouts, newest first, with summary numbers. */
   r.get('/', (req, res) => {
@@ -176,6 +185,75 @@ export function sessionRoutes(db: DB, events: Events) {
       return id;
     })();
     events.presenceChanged(me);
+    res.status(201).json(loadSession(db, id, me));
+  });
+
+  /** "Train together": start the same workout a crew-mate is doing right now. */
+  r.post('/join', (req, res) => {
+    const me = req.user!.id;
+    const { sessionId } = parse(z.object({ sessionId: z.number().int().positive() }), req.body);
+    const partner = db
+      .prepare(
+        `SELECT s.* FROM workout_sessions s
+         WHERE s.id = ? AND s.finished_at IS NULL AND s.user_id != ?
+           AND EXISTS (SELECT 1 FROM crew_members a JOIN crew_members b ON a.crew_id = b.crew_id
+                       WHERE a.user_id = s.user_id AND b.user_id = ?)`,
+      )
+      .get(sessionId, me, me) as SessionRow | undefined;
+    if (!partner) throw new HttpError(404, 'That workout is not active anymore');
+    const active = db.prepare('SELECT id FROM workout_sessions WHERE user_id = ? AND finished_at IS NULL').get(me);
+    if (active) throw new HttpError(409, 'You already have a workout in progress. Finish or discard it first.');
+
+    // Keep the routine link only if I'm allowed to see that routine (it's shared with my crew).
+    let routineId: number | null = null;
+    let dayId: number | null = null;
+    if (partner.routine_id) {
+      try {
+        loadRoutine(db, partner.routine_id, me);
+        routineId = partner.routine_id;
+        dayId = partner.day_id;
+      } catch {
+        /* private routine: still join, from the snapshot */
+      }
+    }
+    const root = partner.joined_from_session_id ?? partner.id;
+    const myLastTop = db.prepare(
+      `SELECT l.weight FROM set_logs l JOIN session_exercises se ON se.id = l.session_exercise_id
+       JOIN workout_sessions s ON s.id = se.session_id
+       WHERE s.user_id = ? AND s.finished_at IS NOT NULL AND se.name = ? COLLATE NOCASE
+       ORDER BY s.started_at DESC, l.weight DESC LIMIT 1`,
+    );
+
+    const id = db.transaction(() => {
+      const id = Number(
+        db
+          .prepare(
+            `INSERT INTO workout_sessions (user_id, routine_id, day_id, routine_name, day_name, started_at, joined_from_session_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(me, routineId, dayId, partner.routine_name, partner.day_name, nowIso(), root).lastInsertRowid,
+      );
+      const exs = db.prepare('SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position').all(partner.id) as any[];
+      let currentId: number | null = null;
+      for (const e of exs) {
+        // Same exercises and machines as my partner, but MY weights when I've done it before.
+        const mine = myLastTop.get(me, e.name) as { weight: number } | undefined;
+        const newId = Number(
+          db
+            .prepare(
+              `INSERT INTO session_exercises (session_id, position, name, machine, target_sets, target_reps, target_weight, rest_seconds)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            )
+            .run(id, e.position, e.name, e.machine, e.target_sets, e.target_reps, mine?.weight ?? e.target_weight, e.rest_seconds)
+            .lastInsertRowid,
+        );
+        if (e.id === partner.current_exercise_id) currentId = newId; // start where my partner is
+        currentId ??= newId;
+      }
+      db.prepare('UPDATE workout_sessions SET current_exercise_id = ? WHERE id = ?').run(currentId, id);
+      return id;
+    })();
+    notifyGroup(me, trainingBuddies(db, id));
     res.status(201).json(loadSession(db, id, me));
   });
 
@@ -262,16 +340,29 @@ export function sessionRoutes(db: DB, events: Events) {
     const me = req.user!.id;
     const s = sessionRow(db, idParam(req.params.id), me);
     assertActive(s);
+    const buddies = trainingBuddies(db, s.id);
     db.prepare('UPDATE workout_sessions SET finished_at = ?, rest_ends_at = NULL WHERE id = ?').run(nowIso(), s.id);
-    events.presenceChanged(me);
+    notifyGroup(me, buddies);
     res.json(loadSession(db, s.id, me));
   });
 
   r.delete('/:id', (req, res) => {
     const me = req.user!.id;
     const s = sessionRow(db, idParam(req.params.id), me);
-    db.prepare('DELETE FROM workout_sessions WHERE id = ?').run(s.id);
-    events.presenceChanged(me);
+    const buddies = s.finished_at ? [] : trainingBuddies(db, s.id);
+    db.transaction(() => {
+      // If others joined this workout, the earliest of them becomes the group's new root.
+      const joiners = db
+        .prepare('SELECT id FROM workout_sessions WHERE joined_from_session_id = ? ORDER BY started_at')
+        .all(s.id) as { id: number }[];
+      if (joiners.length) {
+        const [newRoot, ...rest] = joiners;
+        db.prepare('UPDATE workout_sessions SET joined_from_session_id = NULL WHERE id = ?').run(newRoot.id);
+        for (const j of rest) db.prepare('UPDATE workout_sessions SET joined_from_session_id = ? WHERE id = ?').run(newRoot.id, j.id);
+      }
+      db.prepare('DELETE FROM workout_sessions WHERE id = ?').run(s.id);
+    })();
+    notifyGroup(me, buddies);
     res.status(204).end();
   });
 

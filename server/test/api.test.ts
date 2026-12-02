@@ -192,3 +192,64 @@ describe('push subscriptions', () => {
     expect((await ana.as('post', '/api/push/unsubscribe', { endpoint: sub.endpoint })).status).toBe(204);
   });
 });
+
+describe('train together (join a partner workout)', () => {
+  it('joins a crew-mate workout with my own weights and links presence both ways', async () => {
+    const ana = await user('ana');
+    const bob = await user('bob');
+    const eve = await user('eve'); // not in the crew
+    const crew = (await ana.as('post', '/api/crews', { name: 'Gym' })).body;
+    await bob.as('post', '/api/crews/join', { code: crew.inviteCode });
+
+    // Bob has done Squat before at 80 kg.
+    const bobR = (await bob.as('post', '/api/routines', legDay)).body;
+    const old = (await bob.as('post', '/api/sessions', { routineId: bobR.id, dayId: bobR.days[0].id })).body;
+    await bob.as('post', `/api/sessions/${old.id}/sets`, { sessionExerciseId: old.exercises[0].id, reps: 5, weight: 80 });
+    await bob.as('post', `/api/sessions/${old.id}/finish`);
+
+    // Ana trains from a PRIVATE routine and is on Leg press.
+    const anaR = (await ana.as('post', '/api/routines', legDay)).body;
+    const s = (await ana.as('post', '/api/sessions', { routineId: anaR.id, dayId: anaR.days[0].id })).body;
+    await ana.as('patch', `/api/sessions/${s.id}`, { currentExerciseId: s.exercises[1].id });
+
+    expect((await eve.as('post', '/api/sessions/join', { sessionId: s.id })).status).toBe(404);
+    expect((await ana.as('post', '/api/sessions/join', { sessionId: s.id })).status).toBe(404); // can't join yourself
+
+    const joined = await bob.as('post', '/api/sessions/join', { sessionId: s.id });
+    expect(joined.status).toBe(201);
+    expect(joined.body).toMatchObject({ routineId: null, dayName: 'Day 1 – Legs', joinedFromSessionId: s.id });
+    expect(joined.body.with).toEqual([{ userId: ana.id, displayName: 'ana' }]);
+    expect(joined.body.exercises.map((e: any) => [e.name, e.machine, e.targetWeight])).toEqual([
+      ['Squat', 'Rack 2', 80], // Bob's own last weight
+      ['Leg press', 'Leg press #1', 120], // never done → Ana's target
+    ]);
+    // Starts on the exercise Ana is doing now.
+    expect(joined.body.currentExerciseId).toBe(joined.body.exercises[1].id);
+    expect((await bob.as('post', '/api/sessions/join', { sessionId: s.id })).status).toBe(409);
+
+    const presence = (await ana.as('get', '/api/crews/presence')).body;
+    expect(presence.find((p: any) => p.userId === ana.id).with).toEqual([{ userId: bob.id, displayName: 'bob' }]);
+    expect(presence.find((p: any) => p.userId === bob.id).with).toEqual([{ userId: ana.id, displayName: 'ana' }]);
+
+    // Ana discards: Bob keeps training, now alone.
+    await ana.as('delete', `/api/sessions/${s.id}`);
+    const bobNow = (await bob.as('get', '/api/sessions/active')).body;
+    expect(bobNow.id).toBe(joined.body.id);
+    expect(bobNow.with).toEqual([]);
+  });
+
+  it('chains: a third person joining a joiner lands in the same group', async () => {
+    const [ana, bob, cam] = [await user('ana'), await user('bob'), await user('cam')];
+    const crew = (await ana.as('post', '/api/crews', { name: 'Gym' })).body;
+    await bob.as('post', '/api/crews/join', { code: crew.inviteCode });
+    await cam.as('post', '/api/crews/join', { code: crew.inviteCode });
+    const r = (await ana.as('post', '/api/routines', { ...legDay, crewId: crew.id })).body;
+    const a = (await ana.as('post', '/api/sessions', { routineId: r.id, dayId: r.days[0].id })).body;
+    const b = (await bob.as('post', '/api/sessions/join', { sessionId: a.id })).body;
+    expect(b.routineId).toBe(r.id); // shared routine → link kept
+    const c = (await cam.as('post', '/api/sessions/join', { sessionId: b.id })).body;
+    expect(c.with.map((w: any) => w.displayName).sort()).toEqual(['ana', 'bob']);
+    const aNow = (await ana.as('get', '/api/sessions/active')).body;
+    expect(aNow.with.map((w: any) => w.displayName).sort()).toEqual(['bob', 'cam']);
+  });
+});

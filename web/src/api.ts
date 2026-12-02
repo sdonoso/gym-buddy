@@ -49,8 +49,13 @@ export interface Session {
   currentExerciseId: number | null;
   restEndsAt: string | null;
   notes: string;
+  /** Set when this workout was started by joining a crew-mate's. */
+  joinedFromSessionId: number | null;
+  /** Crew-mates training in the same linked workout. */
+  with: Buddy[];
   exercises: SessionExercise[];
 }
+export interface Buddy { userId: number; displayName: string }
 export interface SessionSummary {
   id: number; routineName: string; dayName: string; startedAt: string; finishedAt: string;
   durationSeconds: number; exerciseCount: number; setCount: number; volume: number;
@@ -64,6 +69,7 @@ export interface Presence {
   startedAt: string; restEndsAt: string | null;
   exercise: { name: string; machine: string; setsDone: number; setsTotal: number } | null;
   exerciseIndex: number; exerciseCount: number; totalSetsDone: number; totalSetsPlanned: number;
+  with: Buddy[];
 }
 
 export interface ExerciseSummary { name: string; sessions: number; bestWeight: number; lastAt: string }
@@ -136,6 +142,7 @@ export const api = {
 
   activeSession: () => req<Session | null>('GET', '/sessions/active'),
   startSession: (routineId: number, dayId: number) => req<Session>('POST', '/sessions', { routineId, dayId }),
+  joinSession: (sessionId: number) => req<Session>('POST', '/sessions/join', { sessionId }),
   session: (id: number) => req<Session>('GET', `/sessions/${id}`),
   history: () => req<SessionSummary[]>('GET', '/sessions'),
   updateSession: (id: number, patch: { currentExerciseId?: number; addRestSeconds?: number; notes?: string }) =>

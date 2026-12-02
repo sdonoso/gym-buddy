@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, fmtClock, fmtKg, serverNow, type Routine, type RoutineSummary, type Session, type SessionExercise } from '../api';
+import { api, fmtClock, fmtKg, serverNow, type Routine, type RoutineSummary, type Presence, type Session, type SessionExercise } from '../api';
 import { useAuth, useLive, useTick } from '../state';
 import PartnerCard from '../components/PartnerCard';
 
@@ -46,7 +46,7 @@ function StartWorkout({ onStarted }: { onStarted: (s: Session) => void }) {
   return (
     <>
       <h1>Let’s train 💪</h1>
-      <PartnersNow />
+      <PartnersNow onJoined={onStarted} />
       {routines?.length === 0 && (
         <div className="card">
           <p>You don’t have a routine yet.</p>
@@ -78,7 +78,7 @@ function StartWorkout({ onStarted }: { onStarted: (s: Session) => void }) {
   );
 }
 
-function PartnersNow({ compact = false }: { compact?: boolean }) {
+function PartnersNow({ compact = false, onJoined }: { compact?: boolean; onJoined?: (s: Session) => void }) {
   const { presence } = useLive();
   const { user } = useAuth();
   const others = Object.values(presence).filter((p) => p.userId !== user?.id);
@@ -86,7 +86,7 @@ function PartnersNow({ compact = false }: { compact?: boolean }) {
   return (
     <div className="stack">
       {!compact && <h2>Training now</h2>}
-      {others.map((p) => <PartnerCard key={p.userId} p={p} compact={compact} />)}
+      {others.map((p) => <PartnerCard key={p.userId} p={p} compact={compact} onJoined={onJoined} />)}
     </div>
   );
 }
@@ -98,7 +98,11 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   const [busy, setBusy] = useState(false);
   useTick(1000);
 
+  const { presence } = useLive();
   const current = session.exercises.find((e) => e.id === session.currentExerciseId) ?? session.exercises[0];
+  // Crew-mates in this linked workout, with their live status.
+  const buddies = session.with.map((b) => presence[b.userId]).filter((p): p is Presence => !!p);
+  const buddiesOn = (name: string) => buddies.filter((b) => b.exercise?.name.toLowerCase() === name.toLowerCase());
   const elapsed = (serverNow() - Date.parse(session.startedAt)) / 1000;
 
   async function run(fn: () => Promise<Session | void>) {
@@ -138,6 +142,9 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         <div>
           <div className="muted small">{session.routineName}</div>
           <h1>{session.dayName}</h1>
+          {session.with.length > 0 && (
+            <div className="small accent">🤝 with {session.with.map((b) => b.displayName).join(', ')}</div>
+          )}
         </div>
         <div className="elapsed">⏱ {fmtClock(elapsed)}</div>
       </header>
@@ -154,7 +161,10 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
               onClick={() => run(() => api.updateSession(session.id, { currentExerciseId: e.id }))}
             >
               {complete ? '✓ ' : ''}{e.name}
-              <span className="small">{e.sets.length}/{e.targetSets}</span>
+              <span className="small">
+                {e.sets.length}/{e.targetSets}
+                {buddiesOn(e.name).map((b) => ` · 🤝 ${b.displayName}`).join('')}
+              </span>
             </button>
           );
         })}
@@ -165,6 +175,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         <ExerciseCard
           key={current.id}
           ex={current}
+          buddies={buddiesOn(current.name)}
           busy={busy}
           onLog={(reps, weight) => run(() => api.logSet(session.id, current.id, reps, weight))}
           onEditSet={(id, patch) => run(() => api.updateSet(id, patch))}
@@ -214,6 +225,7 @@ function ExerciseCard(props: {
   onEditSet: (id: number, patch: { reps?: number; weight?: number }) => void;
   onDeleteSet: (id: number) => void;
   onNext: () => void;
+  buddies: Presence[];
 }) {
   const { ex } = props;
   const n = ex.sets.length;
@@ -245,6 +257,7 @@ function ExerciseCard(props: {
         <div className="muted small">
           Target {ex.targetSets} × {ex.targetReps} @ {fmtKg(ex.targetWeight)} · rest {ex.restSeconds}s
         </div>
+        {props.buddies.map((b) => <BuddyHere key={b.userId} b={b} />)}
         {ex.previous.length > 0 && (
           <div className="muted small">
             Last time: {ex.previous.map((p) => `${p.reps}×${p.weight}`).join(', ')}
@@ -357,4 +370,22 @@ function beep() {
   } catch {
     /* audio not available */
   }
+}
+
+/** "Ana is on this machine" — helps two people alternate sets on the same station. */
+function BuddyHere({ b }: { b: Presence }) {
+  const resting = b.restEndsAt ? (Date.parse(b.restEndsAt) - serverNow()) / 1000 : null;
+  const ex = b.exercise!;
+  return (
+    <div className="buddy-here small">
+      🤝 <strong>{b.displayName}</strong> · {ex.setsDone}/{ex.setsTotal} sets ·{' '}
+      {resting !== null && resting > 0 ? (
+        <span className="accent">resting {fmtClock(resting)} — your turn</span>
+      ) : ex.setsDone >= ex.setsTotal ? (
+        'done here'
+      ) : (
+        <span>on it now</span>
+      )}
+    </div>
+  );
 }
