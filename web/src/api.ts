@@ -66,10 +66,28 @@ export interface Presence {
   exerciseIndex: number; exerciseCount: number; totalSetsDone: number; totalSetsPlanned: number;
 }
 
+export interface ExerciseSummary { name: string; sessions: number; bestWeight: number; lastAt: string }
+export interface ProgressPoint {
+  sessionId: number; date: string; dayName: string; sets: { reps: number; weight: number }[];
+  topWeight: number; topReps: number; est1RM: number; volume: number; totalReps: number;
+}
+
 // ---- Client ----
 const TOKEN_KEY = 'gymbuddy.token';
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+
+// Phones' clocks can be off by minutes; timers (rest, partner status) use server time instead.
+let clockOffsetMs = 0;
+/** Current time according to the server (ms since epoch). */
+export const serverNow = () => Date.now() + clockOffsetMs;
+function syncClock(res: Response) {
+  const header = res.headers.get('date');
+  if (!header) return;
+  const offset = Date.parse(header) + 500 - Date.now(); // header has 1s resolution → aim for the middle
+  // Ignore sub-2s jitter so timers don't twitch on every request.
+  if (Math.abs(offset - clockOffsetMs) > 2000) clockOffsetMs = Math.abs(offset) > 2000 ? offset : 0;
+}
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -85,6 +103,7 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+  syncClock(res);
   if (res.status === 401 && token) {
     setToken(null);
     window.location.reload();
@@ -128,6 +147,9 @@ export const api = {
   discardSession: (id: number) => req<void>('DELETE', `/sessions/${id}`),
   updateSet: (id: number, patch: { reps?: number; weight?: number }) => req<Session>('PATCH', `/sets/${id}`, patch),
   deleteSet: (id: number) => req<Session>('DELETE', `/sets/${id}`),
+
+  exercises: () => req<ExerciseSummary[]>('GET', '/exercises'),
+  progress: (name: string) => req<ProgressPoint[]>('GET', `/exercises/progress?name=${encodeURIComponent(name)}`),
 };
 
 // ---- Formatting helpers ----

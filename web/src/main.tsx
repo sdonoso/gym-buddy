@@ -9,7 +9,11 @@ import RoutineEditor from './pages/RoutineEditor';
 import CrewPage from './pages/Crew';
 import HistoryPage from './pages/History';
 import HistoryDetail from './pages/HistoryDetail';
+import ProgressPage from './pages/Progress';
+import { registerServiceWorker } from './push';
 import './styles.css';
+
+registerServiceWorker();
 
 function Shell() {
   const { user, loading } = useAuth();
@@ -26,6 +30,7 @@ function Shell() {
           <Route path="/crew" element={<CrewPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/history/:id" element={<HistoryDetail />} />
+          <Route path="/progress/:name" element={<ProgressPage />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

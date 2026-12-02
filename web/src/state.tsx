@@ -46,9 +46,11 @@ interface LiveCtx {
   connected: boolean;
   /** Bumped when crew membership changes so screens can refetch. */
   crewVersion: number;
+  /** Bumped when MY workout changes (e.g. from another of my devices). */
+  selfVersion: number;
   refresh: () => void;
 }
-const LiveContext = createContext<LiveCtx>({ presence: {}, connected: false, crewVersion: 0, refresh: () => {} });
+const LiveContext = createContext<LiveCtx>({ presence: {}, connected: false, crewVersion: 0, selfVersion: 0, refresh: () => {} });
 export const useLive = () => useContext(LiveContext);
 
 export function LiveProvider({ children }: { children: ReactNode }) {
@@ -56,6 +58,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [presence, setPresence] = useState<Record<number, Presence>>({});
   const [connected, setConnected] = useState(false);
   const [crewVersion, setCrewVersion] = useState(0);
+  const [selfVersion, setSelfVersion] = useState(0);
 
   const refresh = useCallback(() => {
     api.presence().then((list) => setPresence(Object.fromEntries(list.map((p) => [p.userId, p])))).catch(() => {});
@@ -70,6 +73,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     });
     socket.on('disconnect', () => setConnected(false));
     socket.on('presence', ({ userId, presence: p }: { userId: number; presence: Presence | null }) => {
+      if (userId === user.id) setSelfVersion((v) => v + 1);
       setPresence((prev) => {
         const next = { ...prev };
         if (p) next[userId] = p;
@@ -87,7 +91,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }, [user, refresh]);
 
   return (
-    <LiveContext.Provider value={{ presence, connected, crewVersion, refresh }}>{children}</LiveContext.Provider>
+    <LiveContext.Provider value={{ presence, connected, crewVersion, selfVersion, refresh }}>{children}</LiveContext.Provider>
   );
 }
 

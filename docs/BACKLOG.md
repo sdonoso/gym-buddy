@@ -36,15 +36,13 @@ Status legend: ✅ done · 🚧 in progress · ⬜ todo
 ## M3 — Polish
 | ID | Story | Acceptance criteria | Status |
 |----|-------|---------------------|--------|
-| S3.1 | Exercise progress chart | Max weight / volume over time per exercise | ⬜ |
-| S3.2 | PWA (installable, offline shell) | Manifest + service worker; add to home screen | ⬜ |
-| S3.3 | Sound + notification when rest ends (screen locked) | Web Notifications / audio cue | ⬜ |
-| S3.4 | Edit a finished session | Fix wrong reps/weights in history | ⬜ |
-| S3.5 | Deploy | Dockerfile + deploy to Fly.io/Render with persistent volume | ⬜ |
+| S3.1 | Exercise progress chart | Max weight / volume over time per exercise | ✅ |
+| S3.2 | PWA (installable, offline shell) | Manifest + service worker; add to home screen | ✅ |
+| S3.3 | Sound + notification when rest ends (screen locked) | Server-scheduled Web Push; iPhone needs the app added to Home Screen | ✅ |
+| S3.4 | Edit a finished session | Fix wrong reps/weights in history | ✅ |
+| S3.5 | Deploy | Dockerfile + deploy to Fly.io/Render with persistent volume | ✅ (config ready; first deploy needs your Fly account) |
 | S3.6 | Workout with a partner on the same routine | "Join Ana's workout" starts the same day for you | ⬜ |
 | S3.7 | Supersets / drop sets | Group exercises; mark set type | ⬜ |
-| S3.8 | Server-time sync for timers | Compensate phone clock skew using server `Date` header | ⬜ |
-| S3.9 | Sync my own active workout across my devices | Workout screen refreshes on `presence` for my own user | ⬜ |
+| S3.8 | Server-time sync for timers | Compensate phone clock skew using server `Date` header | ✅ |
+| S3.9 | Sync my own active workout across my devices | Workout screen refreshes on `presence` for my own user | ✅ |
 | S3.10 | Choose which crew-mates see me / "hide my live status" | Privacy toggle | ⬜ |
-
-> Note: S3.4 is partly done — sets can be edited/deleted during a workout (API `PATCH/DELETE /api/sets/:id` already works for finished sessions too; only the UI in History is missing).

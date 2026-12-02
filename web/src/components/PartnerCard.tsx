@@ -1,10 +1,10 @@
-import { fmtClock, type Presence } from '../api';
+import { fmtClock, serverNow, type Presence } from '../api';
 import { useTick } from '../state';
 
 /** Live status of a crew-mate who is training right now. */
 export default function PartnerCard({ p, compact = false }: { p: Presence; compact?: boolean }) {
   useTick(1000);
-  const resting = p.restEndsAt ? (Date.parse(p.restEndsAt) - Date.now()) / 1000 : null;
+  const resting = p.restEndsAt ? (Date.parse(p.restEndsAt) - serverNow()) / 1000 : null;
   const restLabel = resting === null ? null : resting > 0 ? `resting ${fmtClock(resting)}` : 'about to start next set';
 
   if (compact) {
@@ -27,7 +27,7 @@ export default function PartnerCard({ p, compact = false }: { p: Presence; compa
     <div className="card partner">
       <div className="row between">
         <div><span className="dot" /> <strong>{p.displayName}</strong></div>
-        <span className="muted small">⏱ {fmtClock((Date.now() - Date.parse(p.startedAt)) / 1000)}</span>
+        <span className="muted small">⏱ {fmtClock((serverNow() - Date.parse(p.startedAt)) / 1000)}</span>
       </div>
       <div className="muted small">{p.routineName} · {p.dayName}</div>
       {p.exercise ? (

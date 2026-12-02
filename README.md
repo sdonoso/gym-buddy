@@ -6,6 +6,8 @@ Simple, mobile-first gym routine tracker for training **together**.
 - Run a workout: log each set, a **rest timer** starts automatically and the real rest time is saved.
 - Full **history** of every session: reps, weights, rest, duration, volume. "Last time" shown while training.
 - **Crews**: share routines with your training partners and see **live** which exercise and machine each of them is on.
+- **Progress** per exercise: top-set weight and volume charts, estimated 1RM, every past set.
+- **Installable** (PWA) with **rest-over notifications** even when the phone is locked.
 
 See [docs/PLAN.md](docs/PLAN.md) for the architecture and [docs/BACKLOG.md](docs/BACKLOG.md) for the stories.
 
@@ -26,14 +28,42 @@ To see sharing in action, log in as `ana` in one browser and `bob` in another (o
 |---|---|
 | `npm run dev` | API (tsx watch) + web (Vite) with proxy |
 | `npm test` | API integration tests (Vitest + Supertest, in-memory SQLite) |
+| `npm run seed` | Demo users, crew and 6 weeks of history |
 | `npm run typecheck` | TypeScript checks for server and web |
 | `npm run build && npm start` | Production build; the API also serves the web app on `PORT` |
+
+## Install on your phone
+
+- **Android (Chrome):** menu ⋮ → *Install app*.
+- **iPhone (Safari):** Share → *Add to Home Screen*. Open it from the Home Screen icon, then turn on **Crew → Settings → Rest alerts** (iOS only allows notifications for Home Screen apps).
+
+Notifications and installing need **HTTPS**, so they work on the deployed app, not on the `http://192.168…` dev URL.
+
+## Deploy (Fly.io)
+
+One small always-on machine (shared CPU, 256 MB) with a 1 GB volume for the SQLite file — Fly's smallest size; check their pricing page for the current cost.
+
+```bash
+brew install flyctl && fly auth login
+fly launch --no-deploy --copy-config      # pick a unique app name; keeps fly.toml
+fly volumes create gym_buddy_data --size 1
+fly secrets set JWT_SECRET=$(openssl rand -hex 32)
+npx web-push generate-vapid-keys          # then:
+fly secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:you@example.com
+fly deploy
+```
+
+Run exactly **one** machine: SQLite, the live-status sockets and the rest-alert timers all live in that one process.
+Back up with `fly ssh sftp get /data/gym-buddy.db`.
+
+Any Docker host works the same way: build the `Dockerfile`, mount a volume at `/data`, and set the same secrets.
 
 ## Configuration (`server/.env.example`)
 
 - `JWT_SECRET` – **set this in production**
 - `DB_PATH` – SQLite file path (default `./gym-buddy.db`)
 - `API_PORT` / `PORT` – API port (dev: 4000; production uses `PORT`)
+- `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` – Web Push keys for rest alerts (auto-generated in dev)
 
 ## Structure
 
@@ -43,7 +73,9 @@ server/  Express + Socket.IO + SQLite
   src/routes/        auth, routines, crews, sessions (+ sets)
   src/presence.ts    "what is my partner doing" snapshot
   src/realtime.ts    socket rooms per crew, pushes presence
+  src/push.ts        Web Push subscriptions + server-side rest-over alerts
 web/     React + Vite SPA
-  src/pages/         Workout, Routines, RoutineEditor, Crew, History, HistoryDetail
+  src/pages/         Workout, Routines, RoutineEditor, Crew, History, HistoryDetail, Progress
+  public/sw.js       service worker: offline shell + notifications
   src/state.tsx      auth + live presence contexts
 ```

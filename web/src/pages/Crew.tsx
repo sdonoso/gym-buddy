@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, type Crew } from '../api';
 import { useAuth, useLive } from '../state';
 import PartnerCard from '../components/PartnerCard';
+import { disablePush, enablePush, pushState, type PushState } from '../push';
 
 export default function CrewPage() {
   const { user, signOut } = useAuth();
@@ -93,10 +94,66 @@ export default function CrewPage() {
         <button className="btn" disabled={!name.trim()}>Create</button>
       </form>
 
+      <h2>Settings</h2>
+      <RestAlerts />
       <div className="card row between">
         <span className="muted small">Signed in as <strong>{user?.displayName}</strong> (@{user?.username})</span>
-        <button className="btn ghost small" onClick={signOut}>Log out</button>
+        <button
+          className="btn ghost small"
+          onClick={async () => {
+            // Stop rest alerts to this device once nobody is signed in on it.
+            await pushState().then((s) => (s === 'on' ? disablePush() : null)).catch(() => {});
+            signOut();
+          }}
+        >
+          Log out
+        </button>
       </div>
     </>
+  );
+}
+
+/** Toggle for "rest is over" notifications that work with the phone locked. */
+function RestAlerts() {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    pushState().then(setState).catch(() => setState('unsupported'));
+  }, []);
+
+  async function toggle() {
+    setBusy(true);
+    setError('');
+    try {
+      setState(state === 'on' ? await disablePush() : await enablePush());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const hint: Record<PushState, string> = {
+    on: 'You\'ll get a notification when your rest is over, even with the screen locked.',
+    off: 'Get a notification when your rest is over, even with the screen locked.',
+    denied: 'Notifications are blocked for this site. Allow them in your browser settings.',
+    'needs-install': 'On iPhone: tap Share → “Add to Home Screen”, open Gym Buddy from there, then turn this on.',
+    unsupported: 'This browser doesn\'t support notifications. The timer still beeps and vibrates while the app is open.',
+  };
+
+  return (
+    <div className="card stack">
+      <div className="row between">
+        <strong>🔔 Rest alerts</strong>
+        {(state === 'on' || state === 'off') && (
+          <button className={`btn small ${state === 'on' ? '' : 'primary'}`} disabled={busy} onClick={toggle}>
+            {state === 'on' ? 'Turn off' : 'Turn on'}
+          </button>
+        )}
+      </div>
+      {state && <span className="muted small">{hint[state]}</span>}
+      {error && <p className="error small">{error}</p>}
+    </div>
   );
 }

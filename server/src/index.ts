@@ -7,25 +7,46 @@ import { openDb } from './db.js';
 import { createApp } from './app.js';
 import { attachRealtime } from './realtime.js';
 import type { Events } from './util.js';
+import { createPush } from './push.js';
 
 // PORT is honored only in production (hosting platforms set it); in dev the API stays on 4000
 // so it never collides with the Vite dev server, which proxies /api to it.
 const port = Number(
   process.env.API_PORT ?? (process.env.NODE_ENV === 'production' ? process.env.PORT : undefined) ?? 4000,
 );
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
+  console.error('JWT_SECRET must be set to a random string of at least 32 characters in production.');
+  process.exit(1);
+}
+
 const db = openDb();
 
 // Events are wired after the HTTP server exists; app holds a forwarding proxy.
 let realtime: Events | null = null;
-const app = createApp(db, {
-  presenceChanged: (u) => realtime?.presenceChanged(u),
-  membershipChanged: (u, c, j) => realtime?.membershipChanged(u, c, j),
-});
+const push = createPush(db);
+const app = createApp(
+  db,
+  {
+    presenceChanged: (u) => {
+      realtime?.presenceChanged(u);
+      push.reschedule(u); // rest timer may have started, changed or stopped
+    },
+    membershipChanged: (u, c, j) => realtime?.membershipChanged(u, c, j),
+  },
+  push,
+);
 
 // In production, serve the built web app from the same origin.
 const webDist = join(dirname(fileURLToPath(import.meta.url)), '../../web/dist');
 if (existsSync(webDist)) {
-  app.use(express.static(webDist));
+  app.use(
+    express.static(webDist, {
+      setHeaders(res, path) {
+        if (path.includes(`${join('dist', 'assets')}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        else res.setHeader('Cache-Control', 'no-cache'); // index.html, sw.js, manifest: always revalidate
+      },
+    }),
+  );
   app.get(/^(?!\/api|\/socket\.io).*/, (_req, res) => res.sendFile(join(webDist, 'index.html')));
 }
 

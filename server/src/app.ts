@@ -6,9 +6,11 @@ import { authRoutes } from './routes/auth.js';
 import { routineRoutes } from './routes/routines.js';
 import { crewRoutes } from './routes/crews.js';
 import { sessionRoutes, setRoutes } from './routes/sessions.js';
+import { exerciseRoutes } from './routes/exercises.js';
+import { createPush, type PushService } from './push.js';
 import { noopEvents, type Events } from './util.js';
 
-export function createApp(db: DB, events: Events = noopEvents) {
+export function createApp(db: DB, events: Events = noopEvents, push: PushService = createPush(db, { enabled: false })) {
   const app = express();
   app.use(cors());
   app.use(express.json({ limit: '200kb' }));
@@ -19,6 +21,8 @@ export function createApp(db: DB, events: Events = noopEvents) {
   app.use('/api/crews', requireAuth, crewRoutes(db, events));
   app.use('/api/sessions', requireAuth, sessionRoutes(db, events));
   app.use('/api/sets', requireAuth, setRoutes(db, events));
+  app.use('/api/exercises', requireAuth, exerciseRoutes(db));
+  app.use('/api/push', requireAuth, push.routes());
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

@@ -152,3 +152,43 @@ describe('crews & sharing', () => {
     expect((await bob.as('get', `/api/routines/${r.id}`)).status).toBe(404);
   });
 });
+
+describe('progress & editing history', () => {
+  it('returns per-workout progress and allows fixing a finished workout', async () => {
+    const ana = await user('ana');
+    const r = (await ana.as('post', '/api/routines', legDay)).body;
+    for (const w of [60, 65]) {
+      const s = (await ana.as('post', '/api/sessions', { routineId: r.id, dayId: r.days[0].id })).body;
+      await ana.as('post', `/api/sessions/${s.id}/sets`, { sessionExerciseId: s.exercises[0].id, reps: 8, weight: w });
+      await ana.as('post', `/api/sessions/${s.id}/sets`, { sessionExerciseId: s.exercises[0].id, reps: 10, weight: w - 5 });
+      await ana.as('post', `/api/sessions/${s.id}/finish`);
+    }
+    const list = (await ana.as('get', '/api/exercises')).body;
+    expect(list).toEqual([expect.objectContaining({ name: 'Squat', sessions: 2, bestWeight: 65 })]);
+
+    const prog = (await ana.as('get', '/api/exercises/progress?name=squat')).body;
+    expect(prog).toHaveLength(2);
+    expect(prog[1]).toMatchObject({ topWeight: 65, topReps: 8, volume: 8 * 65 + 10 * 60, totalReps: 18 });
+    expect(prog[1].est1RM).toBeCloseTo(65 * (1 + 8 / 30), 0);
+
+    // Fix a typo in the finished workout.
+    const setId = (await ana.as('get', `/api/sessions/${prog[1].sessionId}`)).body.exercises[0].sets[0].id;
+    const fixed = await ana.as('patch', `/api/sets/${setId}`, { weight: 67.5 });
+    expect(fixed.body.exercises[0].sets[0].weight).toBe(67.5);
+
+    // Another user can't touch it.
+    const bob = await user('bob');
+    expect((await bob.as('patch', `/api/sets/${setId}`, { weight: 1 })).status).toBe(404);
+  });
+});
+
+describe('push subscriptions', () => {
+  it('stores and removes a subscription for the current user', async () => {
+    const ana = await user('ana');
+    const sub = { endpoint: 'https://push.example.test/abc', keys: { p256dh: 'key', auth: 'auth' } };
+    expect((await ana.as('post', '/api/push/subscribe', sub)).status).toBe(201);
+    expect((await ana.as('post', '/api/push/subscribe', sub)).status).toBe(201); // idempotent
+    expect((await ana.as('post', '/api/push/subscribe', { endpoint: 'nope' })).status).toBe(400);
+    expect((await ana.as('post', '/api/push/unsubscribe', { endpoint: sub.endpoint })).status).toBe(204);
+  });
+});

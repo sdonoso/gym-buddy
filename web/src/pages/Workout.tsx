@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, fmtClock, fmtKg, type Routine, type RoutineSummary, type Session, type SessionExercise } from '../api';
+import { api, fmtClock, fmtKg, serverNow, type Routine, type RoutineSummary, type Session, type SessionExercise } from '../api';
 import { useAuth, useLive, useTick } from '../state';
 import PartnerCard from '../components/PartnerCard';
 
 export default function WorkoutPage() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [error, setError] = useState('');
+  const { selfVersion } = useLive();
 
+  // Initial load + resync whenever my workout changes (another device, or a reconnect).
   useEffect(() => {
     api.activeSession().then(setSession).catch((e) => setError(e.message));
-  }, []);
+  }, [selfVersion]);
 
   if (error) return <p className="error">{error}</p>;
   if (session === undefined) return <p className="muted">Loading…</p>;
@@ -97,7 +99,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   useTick(1000);
 
   const current = session.exercises.find((e) => e.id === session.currentExerciseId) ?? session.exercises[0];
-  const elapsed = (Date.now() - Date.parse(session.startedAt)) / 1000;
+  const elapsed = (serverNow() - Date.parse(session.startedAt)) / 1000;
 
   async function run(fn: () => Promise<Session | void>) {
     setError('');
@@ -312,7 +314,7 @@ function InlineNum({ value, onSave }: { value: number; onSave: (v: number) => vo
 // ------------------------------------------------------------------ rest timer
 function RestTimer(props: { endsAt: string; lastSetAt: string; next: string; onAdd: (s: number) => void; onDone: () => void }) {
   useTick(250);
-  const remaining = (Date.parse(props.endsAt) - Date.now()) / 1000;
+  const remaining = (Date.parse(props.endsAt) - serverNow()) / 1000;
   const total = Math.max(1, (Date.parse(props.endsAt) - Date.parse(props.lastSetAt)) / 1000);
   const over = remaining <= 0;
   const buzzed = useRef(false);
