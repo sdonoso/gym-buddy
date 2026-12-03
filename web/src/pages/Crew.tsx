@@ -1,187 +1,186 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, type Crew } from '../api';
 import { useAuth, useLive } from '../state';
+import { useT } from '../i18n';
+import Icon from '../components/Icon';
+import { Partners } from '../components/Art';
 import PartnerCard from '../components/PartnerCard';
-import { disablePush, enablePush, pushState, type PushState } from '../push';
+import { Avatar, ErrorNote, Loading, Title, useToast } from '../components/ui';
 
 export default function CrewPage() {
-  const { user, signOut } = useAuth();
-  const { presence, connected, crewVersion } = useLive();
+  const { t } = useT();
+  const { crewVersion } = useLive();
   const [crews, setCrews] = useState<Crew[] | null>(null);
-  const [name, setName] = useState('');
-  const [code, setCode] = useState('');
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState<number | null>(null);
+  const [showJoin, setShowJoin] = useState(false);
 
-  const load = () => api.crews().then(setCrews);
+  const load = () => api.crews().then(setCrews, (e) => setError(e.message));
   useEffect(() => {
     load();
   }, [crewVersion]);
 
-  async function wrap(e: FormEvent, fn: () => Promise<unknown>) {
-    e.preventDefault();
-    setError('');
-    try {
-      await fn();
-      await load();
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
+  if (!crews)
+    return (
+      <div className="page">
+        <ErrorNote>{error}</ErrorNote>
+        <Loading />
+      </div>
+    );
 
-  async function share(c: Crew) {
-    const text = `Join my crew “${c.name}” on Gym Buddy with code ${c.inviteCode}`;
-    if (navigator.share) {
-      await navigator.share({ text, url: location.origin }).catch(() => {});
-    } else {
-      await navigator.clipboard.writeText(c.inviteCode);
-      setCopied(c.id);
-      setTimeout(() => setCopied(null), 1500);
-    }
-  }
-
-  async function leave(c: Crew) {
-    if (!confirm(`Leave “${c.name}”? Routines you shared with it become private.`)) return;
-    await api.leaveCrew(c.id);
-    load();
-  }
+  if (crews.length === 0)
+    return (
+      <div className="page">
+        <Title light={t('crew.emptyTitle1')} bold={t('crew.emptyTitle2')} />
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <Partners />
+        </div>
+        <p className="muted">{t('crew.emptyText')}</p>
+        <JoinOrCreate onDone={load} />
+      </div>
+    );
 
   return (
-    <>
-      <header className="row between">
-        <h1>Crew</h1>
-        <span className={`small ${connected ? 'accent' : 'muted'}`}>{connected ? '● live' : '○ offline'}</span>
-      </header>
-
-      {crews?.length === 0 && (
-        <div className="card muted">
-          A crew is your group of training partners. Create one and share the code, or join with a partner’s code.
-          Everyone in the crew sees which exercise and machine you’re on while you train.
-        </div>
-      )}
-
-      {crews?.map((c) => {
-        const live = c.members.filter((m) => presence[m.id] && m.id !== user?.id);
-        return (
-          <section key={c.id} className="card stack">
-            <div className="row between">
-              <h3>{c.name}</h3>
-              <button className="btn" onClick={() => share(c)}>
-                {copied === c.id ? (
-                  'Copied!'
-                ) : (
-                  <>
-                    Code <strong className="mono">{c.inviteCode}</strong> ⤴
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="members">
-              {c.members.map((m) => (
-                <span key={m.id} className={`chip ${presence[m.id] ? 'live' : ''}`}>
-                  {presence[m.id] && <span className="dot" />} {m.displayName}
-                  {m.id === user?.id ? ' (you)' : ''}
-                </span>
-              ))}
-            </div>
-            {live.map((m) => (
-              <PartnerCard key={m.id} p={presence[m.id]} />
-            ))}
-            {live.length === 0 && <p className="muted small">Nobody else is training right now.</p>}
-            <button className="btn ghost danger small" onClick={() => leave(c)}>
-              Leave crew
-            </button>
-          </section>
-        );
-      })}
-
-      {error && <p className="error">{error}</p>}
-      <form className="card row gap" onSubmit={(e) => wrap(e, () => api.joinCrew(code).then(() => setCode('')))}>
-        <input
-          className="grow mono"
-          placeholder="Invite code"
-          value={code}
-          maxLength={6}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-        />
-        <button className="btn primary" disabled={code.length !== 6}>
-          Join
-        </button>
-      </form>
-      <form className="card row gap" onSubmit={(e) => wrap(e, () => api.createCrew(name).then(() => setName('')))}>
-        <input className="grow" placeholder="New crew name" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn" disabled={!name.trim()}>
-          Create
-        </button>
-      </form>
-
-      <h2>Settings</h2>
-      <RestAlerts />
-      <div className="card row between">
-        <span className="muted small">
-          Signed in as <strong>{user?.displayName}</strong> (@{user?.username})
-        </span>
-        <button
-          className="btn ghost small"
-          onClick={async () => {
-            // Stop rest alerts to this device once nobody is signed in on it.
-            await pushState()
-              .then((s) => (s === 'on' ? disablePush() : null))
-              .catch(() => {});
-            signOut();
+    <div className="page">
+      {crews.map((c) => (
+        <CrewSection key={c.id} crew={c} onLeft={load} />
+      ))}
+      <ErrorNote>{error}</ErrorNote>
+      {showJoin ? (
+        <JoinOrCreate
+          onDone={() => {
+            setShowJoin(false);
+            load();
           }}
-        >
-          Log out
+        />
+      ) : (
+        <button className="btn text" style={{ alignSelf: 'flex-start' }} onClick={() => setShowJoin(true)}>
+          <Icon name="plus" size={18} />
+          {t('crew.another')}
         </button>
-      </div>
-    </>
+      )}
+    </div>
   );
 }
 
-/** Toggle for "rest is over" notifications that work with the phone locked. */
-function RestAlerts() {
-  const [state, setState] = useState<PushState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    pushState()
-      .then(setState)
-      .catch(() => setState('unsupported'));
-  }, []);
+function CrewSection({ crew: c, onLeft }: { crew: Crew; onLeft: () => void }) {
+  const { t } = useT();
+  const { user } = useAuth();
+  const { presence, connected } = useLive();
+  const toast = useToast();
 
-  async function toggle() {
-    setBusy(true);
+  const live = c.members.filter((m) => presence[m.id] && m.id !== user?.id);
+  const idle = c.members.filter((m) => !presence[m.id] && m.id !== user?.id);
+
+  async function share() {
+    const text = t('crew.shareText', c.name, c.inviteCode);
+    if (navigator.share) {
+      await navigator.share({ text, url: location.origin }).catch(() => {});
+    } else {
+      await navigator.clipboard.writeText(c.inviteCode).catch(() => {});
+      toast({ text: t('crew.codeCopied') });
+    }
+  }
+
+  async function leave() {
+    if (!confirm(t('crew.confirmLeave', c.name))) return;
+    await api.leaveCrew(c.id);
+    onLeft();
+  }
+
+  return (
+    <section className="stack" style={{ gap: 14 }}>
+      <div className="row between" style={{ alignItems: 'flex-start' }}>
+        <Title light={t('crew.yourCrew')} bold={c.name} />
+        <button className="btn small" onClick={share} aria-label={t('crew.shareCode', c.inviteCode)}>
+          <span style={{ letterSpacing: 1.5 }}>{c.inviteCode}</span>
+          <Icon name="share" size={16} />
+        </button>
+      </div>
+      <div className="small muted meta" role="status">
+        <span className={`dot ${connected ? '' : 'hollow'}`} />
+        {connected ? t('crew.liveCount', live.length) : t('crew.connecting')}
+      </div>
+
+      {live.map((m, i) => (
+        <PartnerCard key={m.id} p={presence[m.id]} tone={i === 0 ? 'dark' : 'soft'} />
+      ))}
+
+      <h2 className="section-title">{t('crew.notTraining')}</h2>
+      <div className="list">
+        {idle.map((m) => (
+          <div key={m.id} className="list-row">
+            <Avatar name={m.displayName} size="sm" variant="outline" />
+            <span className="grow">{m.displayName}</span>
+            <span className="small faint">@{m.username}</span>
+          </div>
+        ))}
+        <button className="list-row" onClick={share}>
+          <span className="avatar sm dashed">
+            <Icon name="plus" size={18} />
+          </span>
+          <span className="grow muted">{t('crew.invite')}</span>
+        </button>
+      </div>
+      <button className="btn danger" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={leave}>
+        {t('crew.leave')}
+      </button>
+    </section>
+  );
+}
+
+function JoinOrCreate({ onDone }: { onDone: () => void }) {
+  const { t } = useT();
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function wrap(e: FormEvent, fn: () => Promise<unknown>) {
+    e.preventDefault();
     setError('');
+    setBusy(true);
     try {
-      setState(state === 'on' ? await disablePush() : await enablePush());
-    } catch (e) {
-      setError((e as Error).message);
+      await fn();
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
-  const hint: Record<PushState, string> = {
-    on: "You'll get a notification when your rest is over, even with the screen locked.",
-    off: 'Get a notification when your rest is over, even with the screen locked.',
-    denied: 'Notifications are blocked for this site. Allow them in your browser settings.',
-    'needs-install': 'On iPhone: tap Share → “Add to Home Screen”, open Gym Buddy from there, then turn this on.',
-    unsupported:
-      "This browser doesn't support notifications. The timer still beeps and vibrates while the app is open.",
-  };
-
   return (
-    <div className="card stack">
-      <div className="row between">
-        <strong>🔔 Rest alerts</strong>
-        {(state === 'on' || state === 'off') && (
-          <button className={`btn small ${state === 'on' ? '' : 'primary'}`} disabled={busy} onClick={toggle}>
-            {state === 'on' ? 'Turn off' : 'Turn on'}
-          </button>
-        )}
-      </div>
-      {state && <span className="muted small">{hint[state]}</span>}
-      {error && <p className="error small">{error}</p>}
-    </div>
+    <>
+      <form className="stack" onSubmit={(e) => wrap(e, () => api.joinCrew(code))}>
+        <label className="field">
+          {t('crew.haveCode')}
+          <input
+            className="code-input"
+            value={code}
+            maxLength={6}
+            autoCapitalize="characters"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+          />
+        </label>
+        <button className="btn primary block" disabled={busy || code.length !== 6}>
+          {t('crew.join')}
+        </button>
+      </form>
+      <ErrorNote>{error}</ErrorNote>
+      <div className="or">{t('crew.or')}</div>
+      <form className="stack" onSubmit={(e) => wrap(e, () => api.createCrew(name))}>
+        <label className="field">
+          {t('crew.newName')}
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('crew.newNamePlaceholder')} />
+        </label>
+        <button className="btn block" disabled={busy || !name.trim()}>
+          <Icon name="users-plus" size={20} />
+          {t('crew.create')}
+        </button>
+      </form>
+    </>
   );
 }

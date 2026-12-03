@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, fmtKg, type Crew, type Day, type Exercise, type Routine } from '../api';
+import { api, fmtClock, fmtKg, type Crew, type Day, type Exercise, type Routine } from '../api';
+import { useT } from '../i18n';
+import Icon from '../components/Icon';
+import { BackButton, ErrorNote, Loading } from '../components/ui';
+import { LAST_ROUTINE_KEY } from './Home';
 
 const blankExercise = (): Exercise => ({
   name: '',
@@ -23,36 +27,49 @@ function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
 }
 
 export default function RoutineEditor() {
+  const { t } = useT();
   const { id } = useParams();
   const isNew = !id;
   const nav = useNavigate();
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [draft, setDraft] = useState<Draft | null>(
-    isNew ? { name: '', description: '', crewId: null, days: [{ name: 'Day 1', exercises: [] }] } : null,
+    isNew ? { name: '', description: '', crewId: null, days: [{ name: t('editor.dayN', 1), exercises: [] }] } : null,
   );
   const [crews, setCrews] = useState<Crew[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(isNew);
+  const [dayIdx, setDayIdx] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
 
   useEffect(() => {
-    api.crews().then(setCrews);
+    api.crews().then(setCrews, () => {});
     if (!isNew) {
-      api
-        .routine(Number(id))
-        .then((r) => {
+      api.routine(Number(id)).then(
+        (r) => {
           setRoutine(r);
           setDraft({ name: r.name, description: r.description, crewId: r.crewId, days: r.days });
-        })
-        .catch((e) => setError(e.message));
+        },
+        (e) => setError(e.message),
+      );
     }
   }, [id, isNew]);
 
-  if (error && !draft) return <p className="error">{error}</p>;
-  if (!draft) return <p className="muted">Loading…</p>;
+  if (error && !draft)
+    return (
+      <div className="page">
+        <BackButton to="/routines" />
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+    );
+  if (!draft)
+    return (
+      <div className="page">
+        <Loading />
+      </div>
+    );
 
   const readOnly = !isNew && (!routine?.isOwner || !editing);
-  const setDay = (i: number, d: Day) => setDraft({ ...draft, days: draft.days.map((x, k) => (k === i ? d : x)) });
 
   async function save() {
     setError('');
@@ -66,6 +83,7 @@ export default function RoutineEditor() {
       setRoutine(saved);
       setDraft({ name: saved.name, description: saved.description, crewId: saved.crewId, days: saved.days });
       setEditing(false);
+      setOpen(null);
       if (isNew) nav(`/routines/${saved.id}`, { replace: true });
     } catch (e) {
       setError((e as Error).message);
@@ -76,252 +94,414 @@ export default function RoutineEditor() {
 
   async function startDay(dayId: number) {
     try {
+      localStorage.setItem(LAST_ROUTINE_KEY, String(routine!.id));
       await api.startSession(routine!.id, dayId);
-      nav('/');
+      nav('/workout');
     } catch (e) {
       setError((e as Error).message);
     }
   }
 
   async function copy() {
-    const c = await api.copyRoutine(routine!.id);
-    nav(`/routines/${c.id}`);
+    try {
+      const c = await api.copyRoutine(routine!.id);
+      nav(`/routines/${c.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   async function remove() {
-    if (!confirm(`Delete “${routine!.name}”? Your workout history is kept.`)) return;
+    if (!confirm(t('editor.confirmDelete', routine!.name))) return;
     await api.deleteRoutine(routine!.id);
     nav('/routines');
   }
 
-  // ---------- Read-only view (also used for routines shared with me) ----------
+  // ---------- Read-only view (also for routines shared with me) ----------
   if (readOnly && routine) {
     return (
-      <>
-        <header className="row between">
-          <button className="btn ghost" onClick={() => nav('/routines')}>
-            ‹ Back
-          </button>
+      <div className="page">
+        <div className="top-bar">
+          <BackButton to="/routines" />
           {routine.isOwner ? (
-            <button className="btn" onClick={() => setEditing(true)}>
-              ✏️ Edit
+            <button className="btn small" onClick={() => setEditing(true)}>
+              <Icon name="pencil" size={16} />
+              {t('common.edit')}
             </button>
           ) : (
-            <button className="btn" onClick={copy}>
-              📄 Copy to mine
+            <button className="btn small" onClick={copy}>
+              <Icon name="copy" size={16} />
+              {t('routines.copyToMine')}
             </button>
           )}
-        </header>
-        <h1>{routine.name}</h1>
-        {routine.description && <p className="muted">{routine.description}</p>}
-        <p className="muted small">
-          {routine.isOwner
-            ? routine.crewName
-              ? `👥 Shared with ${routine.crewName}`
-              : '🔒 Private'
-            : `Shared by ${routine.ownerName}`}
-        </p>
-        {error && <p className="error">{error}</p>}
+        </div>
+        <div>
+          <h1 className="title">
+            <span className="bold">{routine.name}</span>
+          </h1>
+          {routine.description && (
+            <p className="muted" style={{ marginTop: 6 }}>
+              {routine.description}
+            </p>
+          )}
+          <div className="small muted meta" style={{ marginTop: 6 }}>
+            <Icon name={routine.isOwner && !routine.crewName ? 'lock' : 'users'} size={14} />
+            {routine.isOwner
+              ? routine.crewName
+                ? t('routines.sharedWith', routine.crewName)
+                : t('routines.private')
+              : t('routines.sharedBy', routine.ownerName)}
+          </div>
+        </div>
+        <ErrorNote>{error}</ErrorNote>
         {routine.days.map((d) => (
-          <section key={d.id} className="card">
+          <section key={d.id} className="card stack">
             <div className="row between">
-              <h3>{d.name}</h3>
+              <h2 className="slab" style={{ margin: 0, fontSize: 19, fontWeight: 500 }}>
+                {d.name}
+              </h2>
               {d.exercises.length > 0 && (
-                <button className="btn primary" onClick={() => startDay(d.id!)}>
-                  ▶ Start
+                <button className="btn small primary-sm" onClick={() => startDay(d.id!)}>
+                  <Icon name="play" size={14} />
+                  {t('home.start')}
                 </button>
               )}
             </div>
-            {d.exercises.length === 0 && <p className="muted small">No exercises</p>}
-            <ol className="ex-list">
-              {d.exercises.map((e) => (
-                <li key={e.id}>
-                  <strong>{e.name}</strong>
-                  {e.machine && <span className="chip">📍 {e.machine}</span>}
-                  <div className="muted small">
-                    {e.sets} × {e.targetReps} @ {fmtKg(e.targetWeight)} · rest {e.restSeconds}s
-                    {e.notes && ` · ${e.notes}`}
+            {d.exercises.length === 0 ? (
+              <p className="small muted">{t('home.noExercises')}</p>
+            ) : (
+              <div className="list">
+                {d.exercises.map((e) => (
+                  <div key={e.id} className="list-row" style={{ borderColor: 'var(--chip-line)' }}>
+                    <div className="grow">
+                      <div className="strong">{e.name}</div>
+                      <div className="small muted">{exerciseLine(e, t)}</div>
+                      {e.notes && <div className="small faint">{e.notes}</div>}
+                    </div>
                   </div>
-                </li>
-              ))}
-            </ol>
+                ))}
+              </div>
+            )}
           </section>
         ))}
-      </>
+      </div>
     );
   }
 
   // ---------- Edit mode ----------
+  const day = draft.days[Math.min(dayIdx, draft.days.length - 1)];
+  const di = draft.days.indexOf(day);
+  const setDay = (d: Day) => setDraft({ ...draft, days: draft.days.map((x, k) => (k === di ? d : x)) });
+
+  function addDay() {
+    const days = [...draft!.days, { name: t('editor.dayN', draft!.days.length + 1), exercises: [] }];
+    setDraft({ ...draft!, days });
+    setDayIdx(days.length - 1);
+    setOpen(null);
+  }
+  function deleteDay() {
+    if (draft!.days.length === 1) return;
+    if (!confirm(t('editor.confirmDeleteDay', day.name))) return;
+    setDraft({ ...draft!, days: draft!.days.filter((_, k) => k !== di) });
+    setDayIdx(Math.max(0, di - 1));
+    setOpen(null);
+  }
+  function addExercise() {
+    setDay({ ...day, exercises: [...day.exercises, blankExercise()] });
+    setOpen(day.exercises.length);
+  }
+
   return (
-    <>
-      <header className="row between">
-        <button className="btn ghost" onClick={() => (isNew ? nav('/routines') : setEditing(false))}>
-          Cancel
-        </button>
-        <button className="btn primary" onClick={save} disabled={saving || !draft.name.trim()}>
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-      </header>
-      {error && <p className="error">{error}</p>}
-      <div className="card stack">
-        <label>
-          Routine name
-          <input
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            placeholder="e.g. Push / Pull / Legs"
-          />
-        </label>
-        <label>
-          Description
-          <input
-            value={draft.description}
-            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-            placeholder="optional"
-          />
-        </label>
-        <label>
-          Share with crew
-          <select
-            value={draft.crewId ?? ''}
-            onChange={(e) => setDraft({ ...draft, crewId: e.target.value ? Number(e.target.value) : null })}
+    <div className="page">
+      <div className="top-bar">
+        {isNew ? (
+          <BackButton to="/routines" label={t('common.cancel')} />
+        ) : (
+          <button
+            className="icon-btn edge"
+            aria-label={t('common.cancel')}
+            onClick={() => {
+              setDraft({
+                name: routine!.name,
+                description: routine!.description,
+                crewId: routine!.crewId,
+                days: routine!.days,
+              });
+              setEditing(false);
+              setOpen(null);
+            }}
           >
-            <option value="">🔒 Private (only me)</option>
-            {crews.map((c) => (
-              <option key={c.id} value={c.id}>
-                👥 {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            <Icon name="x" size={22} />
+          </button>
+        )}
+        <span className="title-sm">{isNew ? t('editor.newTitle') : t('editor.editTitle')}</span>
+        <button className="btn small primary-sm" onClick={save} disabled={saving || !draft.name.trim()}>
+          {saving ? t('common.saving') : t('common.save')}
+        </button>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+
+      <label className="field">
+        <span className="sr-only">{t('editor.name')}</span>
+        <input
+          className="slab"
+          style={{
+            fontSize: 24,
+            fontWeight: 700,
+            border: 0,
+            borderBottom: '1.5px solid var(--ink)',
+            borderRadius: 0,
+            padding: 0,
+          }}
+          value={draft.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          placeholder={t('editor.namePlaceholder')}
+          maxLength={80}
+        />
+      </label>
+      <label className="field">
+        {t('editor.description')}
+        <input
+          className="soft"
+          value={draft.description}
+          onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+          placeholder={t('editor.optional')}
+        />
+      </label>
+
+      <div className="field" role="radiogroup" aria-label={t('editor.whoSees')}>
+        {t('editor.whoSees')}
+        <div className="chips">
+          <button
+            role="radio"
+            aria-checked={draft.crewId === null}
+            className={`chip ${draft.crewId === null ? 'on' : ''}`}
+            onClick={() => setDraft({ ...draft, crewId: null })}
+          >
+            <Icon name="lock" size={14} />
+            {t('editor.onlyMe')}
+          </button>
+          {crews.map((c) => (
+            <button
+              key={c.id}
+              role="radio"
+              aria-checked={draft.crewId === c.id}
+              className={`chip ${draft.crewId === c.id ? 'on' : ''}`}
+              onClick={() => setDraft({ ...draft, crewId: c.id })}
+            >
+              <Icon name="users" size={14} />
+              {c.name}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {draft.days.map((day, di) => (
-        <section key={day.id ?? `new-${di}`} className="card stack">
-          <div className="row gap">
-            <input
-              className="grow day-name"
-              value={day.name}
-              onChange={(e) => setDay(di, { ...day, name: e.target.value })}
-            />
-            <button
-              className="btn icon"
-              onClick={() => setDraft({ ...draft, days: move(draft.days, di, -1) })}
-              aria-label="Move day up"
-            >
-              ↑
-            </button>
-            <button
-              className="btn icon"
-              onClick={() => setDraft({ ...draft, days: move(draft.days, di, 1) })}
-              aria-label="Move day down"
-            >
-              ↓
-            </button>
-            <button
-              className="btn icon danger"
-              aria-label="Delete day"
-              onClick={() =>
-                confirm(`Delete ${day.name}?`) && setDraft({ ...draft, days: draft.days.filter((_, k) => k !== di) })
-              }
-            >
-              ✕
-            </button>
-          </div>
-
-          {day.exercises.map((ex, ei) => {
-            const setEx = (patch: Partial<Exercise>) =>
-              setDay(di, { ...day, exercises: day.exercises.map((x, k) => (k === ei ? { ...x, ...patch } : x)) });
-            return (
-              <div key={ex.id ?? `new-${ei}`} className="ex-edit">
-                <div className="row gap">
-                  <input
-                    className="grow"
-                    placeholder="Exercise (e.g. Squat)"
-                    value={ex.name}
-                    onChange={(e) => setEx({ name: e.target.value })}
-                  />
-                  <button
-                    className="btn icon"
-                    onClick={() => setDay(di, { ...day, exercises: move(day.exercises, ei, -1) })}
-                    aria-label="Move up"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    className="btn icon"
-                    onClick={() => setDay(di, { ...day, exercises: move(day.exercises, ei, 1) })}
-                    aria-label="Move down"
-                  >
-                    ↓
-                  </button>
-                  <button
-                    className="btn icon danger"
-                    onClick={() => setDay(di, { ...day, exercises: day.exercises.filter((_, k) => k !== ei) })}
-                    aria-label="Remove"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <input
-                  placeholder="📍 Machine / station (e.g. Leg press #2)"
-                  value={ex.machine}
-                  onChange={(e) => setEx({ machine: e.target.value })}
-                />
-                <div className="grid4">
-                  <NumField label="Sets" value={ex.sets} onChange={(v) => setEx({ sets: v })} min={1} />
-                  <NumField label="Reps" value={ex.targetReps} onChange={(v) => setEx({ targetReps: v })} min={1} />
-                  <NumField
-                    label="Kg"
-                    value={ex.targetWeight}
-                    onChange={(v) => setEx({ targetWeight: v })}
-                    step={0.5}
-                  />
-                  <NumField
-                    label="Rest s"
-                    value={ex.restSeconds}
-                    onChange={(v) => setEx({ restSeconds: v })}
-                    step={15}
-                  />
-                </div>
-                <input
-                  placeholder="Notes (optional)"
-                  value={ex.notes}
-                  onChange={(e) => setEx({ notes: e.target.value })}
-                />
-              </div>
-            );
-          })}
+      <div className="chips" role="tablist" aria-label={t('editor.days')}>
+        {draft.days.map((d, k) => (
           <button
-            className="btn"
-            onClick={() => setDay(di, { ...day, exercises: [...day.exercises, blankExercise()] })}
+            key={d.id ?? `new-${k}`}
+            role="tab"
+            aria-selected={k === di}
+            className={`chip ${k === di ? 'on' : ''}`}
+            onClick={() => {
+              setDayIdx(k);
+              setOpen(null);
+            }}
           >
-            + Add exercise
+            {d.name || t('editor.dayN', k + 1)}
           </button>
-        </section>
-      ))}
+        ))}
+        <button className="chip" onClick={addDay} aria-label={t('editor.addDay')}>
+          <Icon name="plus" size={16} />
+        </button>
+      </div>
 
-      <button
-        className="btn big"
-        onClick={() =>
-          setDraft({ ...draft, days: [...draft.days, { name: `Day ${draft.days.length + 1}`, exercises: [] }] })
+      <div className="row" style={{ gap: 4 }}>
+        <label className="grow field">
+          <span className="sr-only">{t('editor.dayName')}</span>
+          <input className="soft" value={day.name} onChange={(e) => setDay({ ...day, name: e.target.value })} />
+        </label>
+        <button
+          className="icon-btn"
+          aria-label={t('editor.moveDayLeft')}
+          disabled={di === 0}
+          onClick={() => {
+            setDraft({ ...draft, days: move(draft.days, di, -1) });
+            setDayIdx(di - 1);
+          }}
+        >
+          <Icon name="chevron-left" size={20} />
+        </button>
+        <button
+          className="icon-btn"
+          aria-label={t('editor.moveDayRight')}
+          disabled={di === draft.days.length - 1}
+          onClick={() => {
+            setDraft({ ...draft, days: move(draft.days, di, 1) });
+            setDayIdx(di + 1);
+          }}
+        >
+          <Icon name="chevron-right" size={20} />
+        </button>
+        <button
+          className="icon-btn"
+          aria-label={t('editor.deleteDay')}
+          disabled={draft.days.length === 1}
+          onClick={deleteDay}
+        >
+          <Icon name="trash" size={20} />
+        </button>
+      </div>
+
+      {day.exercises.map((ex, ei) => {
+        const setEx = (patch: Partial<Exercise>) =>
+          setDay({ ...day, exercises: day.exercises.map((x, k) => (k === ei ? { ...x, ...patch } : x)) });
+        if (open !== ei) {
+          return (
+            <button
+              key={ex.id ?? `new-${ei}`}
+              className="ex-card collapsed"
+              style={{ background: 'none', textAlign: 'left' }}
+              onClick={() => setOpen(ei)}
+              aria-label={`${t('common.edit')} ${ex.name || t('editor.untitled')}`}
+            >
+              <div className="row between">
+                <div className="grow">
+                  <div className="strong">{ex.name || t('editor.untitled')}</div>
+                  <div className="small muted">{exerciseLine(ex, t)}</div>
+                </div>
+                <Icon name="pencil" size={18} />
+              </div>
+            </button>
+          );
         }
-      >
-        + Add day
+        return (
+          <div key={ex.id ?? `new-${ei}`} className="ex-card">
+            <label className="field">
+              {t('editor.exercise')}
+              <input
+                value={ex.name}
+                onChange={(e) => setEx({ name: e.target.value })}
+                placeholder={t('editor.exercisePlaceholder')}
+                autoFocus={!ex.name}
+              />
+            </label>
+            <label className="field">
+              {t('editor.machine')}
+              <input
+                value={ex.machine}
+                onChange={(e) => setEx({ machine: e.target.value })}
+                placeholder={t('editor.machinePlaceholder')}
+              />
+            </label>
+            <div className="grid4">
+              <MiniField label={t('editor.sets')} value={ex.sets} onChange={(v) => setEx({ sets: v })} min={1} />
+              <MiniField
+                label={t('workout.reps')}
+                value={ex.targetReps}
+                onChange={(v) => setEx({ targetReps: v })}
+                min={1}
+              />
+              <MiniField
+                label={t('workout.kg')}
+                value={ex.targetWeight}
+                onChange={(v) => setEx({ targetWeight: v })}
+                step={0.5}
+              />
+              <MiniField
+                label={t('editor.restSeconds')}
+                value={ex.restSeconds}
+                onChange={(v) => setEx({ restSeconds: v })}
+                step={15}
+              />
+            </div>
+            <label className="field">
+              {t('editor.notes')}
+              <input
+                className="soft"
+                value={ex.notes}
+                onChange={(e) => setEx({ notes: e.target.value })}
+                placeholder={t('editor.optional')}
+              />
+            </label>
+            <div className="row between">
+              <div className="row" style={{ gap: 0 }}>
+                <button
+                  className="icon-btn"
+                  aria-label={t('editor.moveUp')}
+                  disabled={ei === 0}
+                  onClick={() => {
+                    setDay({ ...day, exercises: move(day.exercises, ei, -1) });
+                    setOpen(ei - 1);
+                  }}
+                >
+                  <Icon name="arrow-up" size={20} />
+                </button>
+                <button
+                  className="icon-btn"
+                  aria-label={t('editor.moveDown')}
+                  disabled={ei === day.exercises.length - 1}
+                  onClick={() => {
+                    setDay({ ...day, exercises: move(day.exercises, ei, 1) });
+                    setOpen(ei + 1);
+                  }}
+                >
+                  <Icon name="arrow-down" size={20} />
+                </button>
+                <button
+                  className="icon-btn"
+                  aria-label={t('editor.removeExercise')}
+                  onClick={() => {
+                    setDay({ ...day, exercises: day.exercises.filter((_, k) => k !== ei) });
+                    setOpen(null);
+                  }}
+                >
+                  <Icon name="trash" size={20} />
+                </button>
+              </div>
+              <button className="btn small" onClick={() => setOpen(null)}>
+                <Icon name="check" size={16} />
+                {t('common.done')}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+
+      <button className="btn block" onClick={addExercise}>
+        <Icon name="plus" size={20} />
+        {t('editor.addExercise')}
       </button>
+
       {!isNew && routine?.isOwner && (
-        <button className="btn ghost danger" onClick={remove}>
-          Delete routine
+        <button className="btn danger" onClick={remove} style={{ alignSelf: 'center' }}>
+          {t('editor.deleteRoutine')}
         </button>
       )}
-    </>
+    </div>
   );
 }
 
-function NumField(props: { label: string; value: number; onChange: (v: number) => void; min?: number; step?: number }) {
+function exerciseLine(e: Exercise, t: ReturnType<typeof useT>['t']) {
+  return [
+    e.machine,
+    `${e.sets} × ${e.targetReps}`,
+    e.targetWeight ? fmtKg(e.targetWeight) : null,
+    t('workout.restShort', fmtClock(e.restSeconds)),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function MiniField(props: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  step?: number;
+}) {
   return (
-    <label className="small">
-      {props.label}
+    <label className="mini-field">
       <input
         type="number"
         inputMode="decimal"
@@ -330,6 +510,7 @@ function NumField(props: { label: string; value: number; onChange: (v: number) =
         step={props.step ?? 1}
         onChange={(e) => props.onChange(e.target.value === '' ? 0 : Number(e.target.value))}
       />
+      <span>{props.label}</span>
     </label>
   );
 }

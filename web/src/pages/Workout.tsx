@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import {
-  api,
-  fmtClock,
-  fmtKg,
-  serverNow,
-  type Routine,
-  type RoutineSummary,
-  type Presence,
-  type Session,
-  type SessionExercise,
-} from '../api';
-import { useAuth, useLive, useTick } from '../state';
-import PartnerCard from '../components/PartnerCard';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { api, fmtClock, fmtKg, fmtNum, serverNow, type Presence, type Session, type SessionExercise } from '../api';
+import { useLive, useTick } from '../state';
+import { useT } from '../i18n';
+import Icon from '../components/Icon';
+import { Avatar, BackButton, ErrorNote, Loading } from '../components/ui';
 
 export default function WorkoutPage() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -27,99 +19,25 @@ export default function WorkoutPage() {
       .catch((e) => setError(e.message));
   }, [selfVersion]);
 
-  if (error) return <p className="error">{error}</p>;
-  if (session === undefined) return <p className="muted">Loading…</p>;
-  return session ? (
-    <ActiveWorkout session={session} setSession={setSession} />
-  ) : (
-    <StartWorkout onStarted={setSession} />
-  );
+  if (error)
+    return (
+      <div className="page no-tabbar">
+        <BackButton to="/" />
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+    );
+  if (session === undefined)
+    return (
+      <div className="page no-tabbar">
+        <Loading />
+      </div>
+    );
+  if (!session) return <Navigate to="/" replace />;
+  return <ActiveWorkout session={session} setSession={setSession} />;
 }
 
-// ------------------------------------------------------------------ start
-function StartWorkout({ onStarted }: { onStarted: (s: Session) => void }) {
-  const [routines, setRoutines] = useState<RoutineSummary[] | null>(null);
-  const [selected, setSelected] = useState<Routine | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    api.routines().then((list) => {
-      setRoutines(list);
-      const last = Number(localStorage.getItem('gymbuddy.lastRoutine'));
-      const pick = list.find((r) => r.id === last) ?? list[0];
-      if (pick) api.routine(pick.id).then(setSelected);
-    });
-  }, []);
-
-  async function start(dayId: number) {
-    try {
-      localStorage.setItem('gymbuddy.lastRoutine', String(selected!.id));
-      onStarted(await api.startSession(selected!.id, dayId));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  return (
-    <>
-      <h1>Let’s train 💪</h1>
-      <PartnersNow onJoined={onStarted} />
-      {routines?.length === 0 && (
-        <div className="card">
-          <p>You don’t have a routine yet.</p>
-          <Link to="/routines/new" className="btn primary">
-            Create your first routine
-          </Link>
-        </div>
-      )}
-      {routines && routines.length > 0 && (
-        <div className="card stack">
-          <label>
-            Routine
-            <select value={selected?.id ?? ''} onChange={(e) => api.routine(Number(e.target.value)).then(setSelected)}>
-              {routines.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                  {r.isOwner ? '' : ` (by ${r.ownerName})`}
-                </option>
-              ))}
-            </select>
-          </label>
-          {error && <p className="error">{error}</p>}
-          {selected?.days.map((d) => (
-            <button
-              key={d.id}
-              className="btn big day-btn"
-              disabled={d.exercises.length === 0}
-              onClick={() => start(d.id!)}
-            >
-              <span>▶ {d.name}</span>
-              <span className="muted small">{d.exercises.length} exercises</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
-
-function PartnersNow({ compact = false, onJoined }: { compact?: boolean; onJoined?: (s: Session) => void }) {
-  const { presence } = useLive();
-  const { user } = useAuth();
-  const others = Object.values(presence).filter((p) => p.userId !== user?.id);
-  if (others.length === 0) return compact ? null : <p className="muted small">No crew-mates training right now.</p>;
-  return (
-    <div className="stack">
-      {!compact && <h2>Training now</h2>}
-      {others.map((p) => (
-        <PartnerCard key={p.userId} p={p} compact={compact} onJoined={onJoined} />
-      ))}
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ active
 function ActiveWorkout({ session, setSession }: { session: Session; setSession: (s: Session | null) => void }) {
+  const { t } = useT();
   const nav = useNavigate();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -147,16 +65,15 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
 
   async function finish() {
     const done = session.exercises.reduce((a, e) => a + e.sets.length, 0);
-    if (!confirm(done ? 'Finish and save this workout?' : 'No sets logged. Finish anyway?')) return;
+    if (!confirm(done ? t('workout.confirmFinish') : t('workout.confirmFinishEmpty'))) return;
     await run(async () => {
       const s = await api.finishSession(session.id);
-      setSession(null);
-      nav(`/history/${s.id}`);
+      nav(`/workout/${s.id}/done`, { replace: true });
     });
   }
 
   async function discard() {
-    if (!confirm('Discard this workout? Nothing will be saved.')) return;
+    if (!confirm(t('workout.confirmDiscard'))) return;
     await run(async () => {
       await api.discardSession(session.id);
       setSession(null);
@@ -165,74 +82,100 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
 
   return (
     <>
-      <header className="workout-head">
-        <div>
-          <div className="muted small">{session.routineName}</div>
-          <h1>{session.dayName}</h1>
-          {session.with.length > 0 && (
-            <div className="small accent">🤝 with {session.with.map((b) => b.displayName).join(', ')}</div>
-          )}
+      <header className="hero">
+        <div className="top-bar">
+          <BackButton to="/" label={t('nav.home')} />
+          <span className="small muted ellipsis" style={{ padding: '0 8px' }}>
+            {session.dayName}
+          </span>
+          <span className="pill-clock num" aria-label={t('workout.elapsed')}>
+            {fmtClock(elapsed)}
+          </span>
         </div>
-        <div className="elapsed">⏱ {fmtClock(elapsed)}</div>
+        {session.with.length > 0 && (
+          <div className="small muted meta">
+            <Icon name="users" size={16} />
+            {t('partner.with', session.with.map((b) => b.displayName).join(', '))}
+          </div>
+        )}
+        <div className="chips" role="tablist" aria-label={t('workout.exercises')}>
+          {session.exercises.map((e) => {
+            const complete = e.sets.length >= e.targetSets;
+            const on = e.id === current?.id;
+            return (
+              <button
+                key={e.id}
+                role="tab"
+                aria-selected={on}
+                className={`chip ${on ? 'on' : ''} ${complete ? 'done' : ''}`}
+                onClick={() => !on && run(() => api.updateSession(session.id, { currentExerciseId: e.id }))}
+              >
+                {complete && <Icon name="check" size={14} stroke={2.4} />}
+                {e.name} · {e.sets.length}/{e.targetSets}
+              </button>
+            );
+          })}
+        </div>
+        {current && (
+          <div className="stack tight">
+            <h1 className="slab" style={{ margin: 0, fontSize: 34, fontWeight: 500, lineHeight: 1.05 }}>
+              {current.name}
+            </h1>
+            {current.machine && (
+              <span className="tag">
+                <Icon name="pin" size={15} />
+                {current.machine}
+              </span>
+            )}
+            <div className="small muted">
+              {t(
+                'workout.target',
+                current.targetSets,
+                current.targetReps,
+                fmtKg(current.targetWeight),
+                fmtClock(current.restSeconds),
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
-      <PartnersNow compact />
+      <div className="page no-tabbar" style={{ paddingTop: 18 }}>
+        {current && buddiesOn(current.name).map((b) => <BuddyHere key={b.userId} b={b} />)}
+        <ErrorNote>{error}</ErrorNote>
+        {current && (
+          <ExerciseSets
+            key={current.id}
+            ex={current}
+            busy={busy}
+            onLog={(reps, weight) => run(() => api.logSet(session.id, current.id, reps, weight))}
+            onEditSet={(id, patch) => run(() => api.updateSet(id, patch))}
+            onDeleteSet={(id) => confirm(t('workout.confirmDeleteSet')) && run(() => api.deleteSet(id))}
+            onNext={() => {
+              const next =
+                session.exercises.find((e) => e.position > current.position && e.sets.length < e.targetSets) ??
+                session.exercises.find((e) => e.sets.length < e.targetSets);
+              if (next) run(() => api.updateSession(session.id, { currentExerciseId: next.id }));
+            }}
+            hasNext={session.exercises.some((e) => e.id !== current.id && e.sets.length < e.targetSets)}
+          />
+        )}
 
-      <div className="ex-tabs">
-        {session.exercises.map((e) => {
-          const complete = e.sets.length >= e.targetSets;
-          return (
-            <button
-              key={e.id}
-              className={`ex-tab ${e.id === current?.id ? 'active' : ''} ${complete ? 'complete' : ''}`}
-              onClick={() => run(() => api.updateSession(session.id, { currentExerciseId: e.id }))}
-            >
-              {complete ? '✓ ' : ''}
-              {e.name}
-              <span className="small">
-                {e.sets.length}/{e.targetSets}
-                {buddiesOn(e.name)
-                  .map((b) => ` · 🤝 ${b.displayName}`)
-                  .join('')}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {error && <p className="error">{error}</p>}
-      {current && (
-        <ExerciseCard
-          key={current.id}
-          ex={current}
-          buddies={buddiesOn(current.name)}
-          busy={busy}
-          onLog={(reps, weight) => run(() => api.logSet(session.id, current.id, reps, weight))}
-          onEditSet={(id, patch) => run(() => api.updateSet(id, patch))}
-          onDeleteSet={(id) => confirm('Delete this set?') && run(() => api.deleteSet(id))}
-          onNext={() => {
-            const next =
-              session.exercises.find((e) => e.position > current.position && e.sets.length < e.targetSets) ??
-              session.exercises.find((e) => e.sets.length < e.targetSets);
-            if (next) run(() => api.updateSession(session.id, { currentExerciseId: next.id }));
-          }}
-        />
-      )}
-
-      <div className="row gap">
-        <button className="btn ghost danger" onClick={discard} disabled={busy}>
-          Discard
-        </button>
-        <button className="btn primary grow big" onClick={finish} disabled={busy}>
-          🏁 Finish workout
-        </button>
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="btn text" onClick={discard} disabled={busy}>
+            {t('workout.discard')}
+          </button>
+          <button className="btn grow" onClick={finish} disabled={busy}>
+            <Icon name="check" size={18} />
+            {t('workout.finish')}
+          </button>
+        </div>
       </div>
 
       {session.restEndsAt && (
-        <RestTimer
-          endsAt={session.restEndsAt}
-          lastSetAt={lastSetTime(session)}
-          next={nextUp(session)}
+        <RestScreen
+          session={session}
+          buddies={buddies}
           onAdd={(s) => run(() => api.updateSession(session.id, { addRestSeconds: s }))}
           onDone={() => run(() => api.endRest(session.id))}
         />
@@ -241,27 +184,16 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   );
 }
 
-function lastSetTime(s: Session) {
-  const times = s.exercises.flatMap((e) => e.sets.map((x) => x.completedAt));
-  return times.sort().at(-1) ?? s.startedAt;
-}
-function nextUp(s: Session) {
-  const cur = s.exercises.find((e) => e.id === s.currentExerciseId);
-  if (cur && cur.sets.length < cur.targetSets) return `${cur.name} · set ${cur.sets.length + 1}/${cur.targetSets}`;
-  const next = s.exercises.find((e) => e.sets.length < e.targetSets);
-  return next ? `${next.name}${next.machine ? ` · 📍 ${next.machine}` : ''}` : 'All sets done — finish when ready 🎉';
-}
-
-// ------------------------------------------------------------------ exercise
-function ExerciseCard(props: {
+function ExerciseSets(props: {
   ex: SessionExercise;
   busy: boolean;
+  hasNext: boolean;
   onLog: (reps: number, weight: number) => void;
   onEditSet: (id: number, patch: { reps?: number; weight?: number }) => void;
   onDeleteSet: (id: number) => void;
   onNext: () => void;
-  buddies: Presence[];
 }) {
+  const { t } = useT();
   const { ex } = props;
   const n = ex.sets.length;
   // Prefill: what I just did this set > what I did last time for this set > routine target.
@@ -275,6 +207,7 @@ function ExerciseCard(props: {
   };
   const [reps, setReps] = useState(suggest().reps);
   const [weight, setWeight] = useState(suggest().weight);
+  const [editing, setEditing] = useState<number | null>(null);
   useEffect(() => {
     const s = suggest();
     setReps(s.reps);
@@ -282,138 +215,171 @@ function ExerciseCard(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n]);
 
-  const done = n >= ex.targetSets;
+  const complete = n >= ex.targetSets;
+  const prevThis = ex.previous[n];
+  const planned = Array.from({ length: Math.max(0, ex.targetSets - n - 1) }, (_, i) => n + 2 + i);
+  const plannedLabel = (setNo: number) => {
+    const p = ex.previous[setNo - 1];
+    return `${p?.reps ?? ex.targetReps} × ${fmtKg(p?.weight ?? ex.targetWeight)}`;
+  };
 
   return (
-    <section className="card stack">
-      <div>
-        <h2 className="ex-name">{ex.name}</h2>
-        {ex.machine && <span className="chip big-chip">📍 {ex.machine}</span>}
-        <div className="muted small">
-          Target {ex.targetSets} × {ex.targetReps} @ {fmtKg(ex.targetWeight)} · rest {ex.restSeconds}s
-        </div>
-        {props.buddies.map((b) => (
-          <BuddyHere key={b.userId} b={b} />
-        ))}
-        {ex.previous.length > 0 && (
-          <div className="muted small">Last time: {ex.previous.map((p) => `${p.reps}×${p.weight}`).join(', ')}</div>
+    <>
+      <div className="set-list">
+        {ex.sets.map((s) =>
+          editing === s.id ? (
+            <div key={s.id} className="set-row" style={{ gridTemplateColumns: '56px auto auto 1fr 44px' }}>
+              <span className="faint">{t('workout.set', s.setNumber)}</span>
+              <InlineNum label={t('workout.reps')} value={s.reps} onSave={(v) => props.onEditSet(s.id, { reps: v })} />
+              <InlineNum
+                label={t('workout.kg')}
+                value={s.weight}
+                onSave={(v) => props.onEditSet(s.id, { weight: v })}
+              />
+              <button className="icon-btn" aria-label={t('workout.deleteSet')} onClick={() => props.onDeleteSet(s.id)}>
+                <Icon name="trash" size={20} />
+              </button>
+              <button className="icon-btn" aria-label={t('common.done')} onClick={() => setEditing(null)}>
+                <Icon name="check" size={20} />
+              </button>
+            </div>
+          ) : (
+            <div key={s.id} className="set-row">
+              <span className="faint">{t('workout.set', s.setNumber)}</span>
+              <span className="strong num">
+                {s.reps} × {fmtKg(s.weight)}
+              </span>
+              <span className="small faint num">
+                {s.restSeconds != null ? t('workout.restShort', fmtClock(s.restSeconds)) : ''}
+              </span>
+              <button
+                className="icon-btn"
+                aria-label={t('workout.editSet', s.setNumber)}
+                onClick={() => setEditing(s.id)}
+              >
+                <Icon name="pencil" size={18} />
+              </button>
+            </div>
+          ),
         )}
-      </div>
 
-      {ex.sets.length > 0 && (
-        <table className="sets">
-          <thead>
-            <tr>
-              <th>Set</th>
-              <th>Reps</th>
-              <th>Kg</th>
-              <th>Rest</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {ex.sets.map((s) => (
-              <tr key={s.id}>
-                <td>{s.setNumber}</td>
-                <td>
-                  <InlineNum value={s.reps} onSave={(v) => props.onEditSet(s.id, { reps: v })} />
-                </td>
-                <td>
-                  <InlineNum value={s.weight} onSave={(v) => props.onEditSet(s.id, { weight: v })} />
-                </td>
-                <td className="muted">{s.restSeconds != null ? fmtClock(s.restSeconds) : '—'}</td>
-                <td>
-                  <button className="btn icon ghost" onClick={() => props.onDeleteSet(s.id)} aria-label="Delete set">
-                    ✕
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+        <div className="set-current">
+          <div className="row between">
+            <strong>{complete ? t('workout.extraSet') : t('workout.set', n + 1)}</strong>
+            {prevThis && (
+              <span className="small faint">
+                {t('workout.lastTime', `${prevThis.reps} × ${fmtNum(prevThis.weight)}`)}
+              </span>
+            )}
+          </div>
+          <div className="steppers">
+            <Stepper
+              unit={t('workout.reps')}
+              value={reps}
+              onChange={setReps}
+              step={1}
+              less={t('workout.fewerReps')}
+              more={t('workout.moreReps')}
+            />
+            <Stepper
+              unit={t('workout.kg')}
+              value={weight}
+              onChange={setWeight}
+              step={2.5}
+              less={t('workout.lessWeight')}
+              more={t('workout.moreWeight')}
+            />
+          </div>
+        </div>
 
-      <div className="steppers">
-        <Stepper label="Reps" value={reps} onChange={setReps} step={1} />
-        <Stepper label="Kg" value={weight} onChange={setWeight} step={2.5} />
+        {planned.map((setNo) => (
+          <div key={setNo} className="set-row planned">
+            <span>{t('workout.set', setNo)}</span>
+            <span className="num">{plannedLabel(setNo)}</span>
+          </div>
+        ))}
       </div>
 
       <button
-        className={`btn big ${done ? '' : 'primary'}`}
+        className={`btn block ${complete ? '' : 'primary'}`}
         disabled={props.busy}
         onClick={() => props.onLog(reps, weight)}
       >
-        ✓ Done set {n + 1}
-        {done ? ' (extra)' : ` of ${ex.targetSets}`}
+        <Icon name="check" size={20} />
+        {complete ? t('workout.logExtra') : t('workout.doneSet', n + 1, ex.targetSets)}
       </button>
-      {done && (
-        <button className="btn primary big" onClick={props.onNext}>
-          Next exercise →
+      {complete && props.hasNext && (
+        <button className="btn primary block" onClick={props.onNext} disabled={props.busy}>
+          {t('workout.nextExercise')}
+          <Icon name="arrow-right" size={20} />
         </button>
       )}
-    </section>
+    </>
   );
 }
 
-function Stepper({
-  label,
-  value,
-  onChange,
-  step,
-}: {
-  label: string;
+function Stepper(props: {
+  unit: string;
   value: number;
   onChange: (v: number) => void;
   step: number;
+  less: string;
+  more: string;
 }) {
+  const { value, onChange, step } = props;
   return (
     <div className="stepper">
-      <span className="muted small">{label}</span>
-      <div className="row">
-        <button className="btn icon" onClick={() => onChange(Math.max(0, +(value - step).toFixed(2)))}>
-          −
-        </button>
+      <button type="button" aria-label={props.less} onClick={() => onChange(Math.max(0, +(value - step).toFixed(2)))}>
+        <Icon name="minus" size={22} />
+      </button>
+      <label className="readout">
         <input
           type="number"
           inputMode="decimal"
           value={value}
           onChange={(e) => onChange(Number(e.target.value) || 0)}
         />
-        <button className="btn icon" onClick={() => onChange(+(value + step).toFixed(2))}>
-          +
-        </button>
-      </div>
+        <span className="unit" style={{ display: 'block' }}>
+          {props.unit}
+        </span>
+      </label>
+      <button type="button" aria-label={props.more} onClick={() => onChange(+(value + step).toFixed(2))}>
+        <Icon name="plus" size={22} />
+      </button>
     </div>
   );
 }
 
-function InlineNum({ value, onSave }: { value: number; onSave: (v: number) => void }) {
+export function InlineNum({ value, onSave, label }: { value: number; onSave: (v: number) => void; label: string }) {
   return (
     <input
       className="inline-num"
       type="number"
       inputMode="decimal"
+      aria-label={label}
       defaultValue={value}
       key={value}
       onBlur={(e) => {
         const v = Number(e.target.value);
-        if (!Number.isNaN(v) && v !== value) onSave(v);
+        if (e.target.value !== '' && !Number.isNaN(v) && v !== value) onSave(v);
       }}
     />
   );
 }
 
-// ------------------------------------------------------------------ rest timer
-function RestTimer(props: {
-  endsAt: string;
-  lastSetAt: string;
-  next: string;
-  onAdd: (s: number) => void;
-  onDone: () => void;
-}) {
+// ------------------------------------------------------------------ rest
+function lastSetTime(s: Session) {
+  const times = s.exercises.flatMap((e) => e.sets.map((x) => x.completedAt));
+  return times.sort().at(-1) ?? s.startedAt;
+}
+
+function RestScreen(props: { session: Session; buddies: Presence[]; onAdd: (s: number) => void; onDone: () => void }) {
+  const { t } = useT();
   useTick(250);
-  const remaining = (Date.parse(props.endsAt) - serverNow()) / 1000;
-  const total = Math.max(1, (Date.parse(props.endsAt) - Date.parse(props.lastSetAt)) / 1000);
+  const { session } = props;
+  const endsAt = session.restEndsAt!;
+  const remaining = (Date.parse(endsAt) - serverNow()) / 1000;
+  const total = Math.max(1, (Date.parse(endsAt) - Date.parse(lastSetTime(session))) / 1000);
   const over = remaining <= 0;
   const buzzed = useRef(false);
 
@@ -425,26 +391,96 @@ function RestTimer(props: {
     }
   }, [over]);
 
+  // What was just done, and what comes next.
+  const cur = session.exercises.find((e) => e.id === session.currentExerciseId);
+  const justDone = cur ? t('workout.setsDoneOf', cur.sets.length, cur.targetSets) : '';
+  const nextEx =
+    cur && cur.sets.length < cur.targetSets ? cur : session.exercises.find((e) => e.sets.length < e.targetSets);
+  let nextLine = t('workout.allDone');
+  if (nextEx) {
+    const i = nextEx.sets.length;
+    const ref = nextEx.sets.at(-1) ?? nextEx.previous[i];
+    const what = `${ref?.reps ?? nextEx.targetReps} × ${fmtKg(ref?.weight ?? nextEx.targetWeight)}`;
+    nextLine =
+      nextEx === cur
+        ? `${t('workout.set', i + 1)} · ${what}`
+        : `${nextEx.name}${nextEx.machine ? ` · ${nextEx.machine}` : ''}`;
+  }
+  const buddyThere = nextEx && props.buddies.find((b) => b.exercise?.name.toLowerCase() === nextEx.name.toLowerCase());
+
+  const R = 136;
+  const C = 2 * Math.PI * R;
   const pct = Math.min(1, Math.max(0, 1 - remaining / total));
+
   return (
-    <div className={`rest-overlay ${over ? 'over' : ''}`}>
-      <div className="muted">{over ? 'Rest is over — go!' : 'Resting'}</div>
-      <div className="rest-clock">{over ? `+${fmtClock(-remaining)}` : fmtClock(remaining)}</div>
-      <div className="progress">
-        <div style={{ width: `${pct * 100}%` }} />
-      </div>
-      <div className="muted small">Next: {props.next}</div>
-      <div className="row gap">
-        <button className="btn big" onClick={() => props.onAdd(-15)}>
-          −15s
+    <div className={`rest ${over ? 'over' : ''}`} role="dialog" aria-modal="true" aria-label={t('rest.label')}>
+      <div className="inner">
+        <div className="row between" style={{ alignSelf: 'stretch', alignItems: 'flex-start' }}>
+          <h2 className="title" style={{ fontSize: 26 }}>
+            <span className="light" style={{ fontSize: 26 }}>
+              {over ? t('rest.overLine1') : t('rest.line1')}
+            </span>
+            <span className="bold" style={{ fontSize: 26 }}>
+              {over ? t('rest.overLine2') : t('rest.line2')}
+            </span>
+          </h2>
+          {cur && (
+            <div className="small muted" style={{ textAlign: 'right' }}>
+              {cur.name}
+              <br />
+              {justDone}
+            </div>
+          )}
+        </div>
+
+        <div className="ring" style={{ marginTop: 12 }}>
+          <svg viewBox="0 0 290 290" aria-hidden="true">
+            <circle cx="145" cy="145" r={R} fill="none" stroke="var(--line)" strokeWidth="6" />
+            <circle
+              cx="145"
+              cy="145"
+              r={R}
+              fill="none"
+              stroke="var(--ink)"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={C}
+              strokeDashoffset={C * (1 - pct)}
+            />
+          </svg>
+          <div className="readout" role="timer" aria-live="off">
+            <div className="clock">{over ? `+${fmtClock(-remaining)}` : fmtClock(remaining)}</div>
+            <div className="small muted" style={{ marginTop: 8 }}>
+              {over ? t('rest.overSub') : t('rest.ofRest', fmtClock(total))}
+            </div>
+          </div>
+        </div>
+
+        <div className="row" style={{ gap: 14 }}>
+          <button className="btn pill" style={{ width: 84 }} onClick={() => props.onAdd(-15)}>
+            {t('rest.minus15')}
+          </button>
+          <button className="btn pill" style={{ width: 84 }} onClick={() => props.onAdd(15)}>
+            {t('rest.plus15')}
+          </button>
+        </div>
+
+        <div className="next-card push-down">
+          <span className="tile">
+            <Icon name="barbell" size={28} stroke={1.8} />
+          </span>
+          <div className="grow">
+            <div className="label-caps muted">{t('rest.next')}</div>
+            <div className="strong">{nextLine}</div>
+            {buddyThere && <div className="small muted">{t('rest.buddyThere', buddyThere.displayName)}</div>}
+          </div>
+        </div>
+
+        <button className="btn primary block" onClick={props.onDone} autoFocus>
+          {over ? t('rest.ready') : t('rest.skip')}
+          <Icon name="arrow-right" size={20} />
         </button>
-        <button className="btn big" onClick={() => props.onAdd(15)}>
-          +15s
-        </button>
       </div>
-      <button className="btn primary big wide" onClick={props.onDone}>
-        {over ? 'Ready ▶' : 'Skip rest ▶'}
-      </button>
     </div>
   );
 }
@@ -465,20 +501,32 @@ function beep() {
   }
 }
 
-/** "Ana is on this machine" — helps two people alternate sets on the same station. */
+/** "Bob is on this rack, resting 1:12. Your turn now." — helps two people alternate sets. */
 function BuddyHere({ b }: { b: Presence }) {
+  const { t } = useT();
   const resting = b.restEndsAt ? (Date.parse(b.restEndsAt) - serverNow()) / 1000 : null;
   const ex = b.exercise!;
+  const finished = ex.setsDone >= ex.setsTotal;
   return (
-    <div className="buddy-here small">
-      🤝 <strong>{b.displayName}</strong> · {ex.setsDone}/{ex.setsTotal} sets ·{' '}
-      {resting !== null && resting > 0 ? (
-        <span className="accent">resting {fmtClock(resting)} — your turn</span>
-      ) : ex.setsDone >= ex.setsTotal ? (
-        'done here'
-      ) : (
-        <span>on it now</span>
-      )}
+    <div className="buddy-note">
+      <Avatar name={b.displayName} size="xs" />
+      <div>
+        {resting !== null && resting > 0 ? (
+          <>
+            {t('buddy.resting', b.displayName, fmtClock(resting))}
+            <br />
+            <span className="muted">{t('buddy.yourTurn')}</span>
+          </>
+        ) : finished ? (
+          t('buddy.done', b.displayName)
+        ) : (
+          <>
+            {t('buddy.onIt', b.displayName)}
+            <br />
+            <span className="muted">{t('buddy.setOf', ex.setsDone, ex.setsTotal)}</span>
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,12 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0f1115"/>
-  <g fill="#4ade80">
-    <rect x="96" y="176" width="48" height="160" rx="14"/>
-    <rect x="368" y="176" width="48" height="160" rx="14"/>
-    <rect x="152" y="208" width="36" height="96" rx="10"/>
-    <rect x="324" y="208" width="36" height="96" rx="10"/>
-    <rect x="188" y="240" width="136" height="32" rx="8"/>
+  <rect width="512" height="512" rx="112" fill="#1f1f1f"/>
+  <g transform="rotate(-18 256 256)">
+    <rect x="72" y="244" width="368" height="24" rx="12" fill="#fafaf8"/>
+    <rect x="100" y="156" width="52" height="200" rx="16" fill="#fafaf8"/>
+    <rect x="360" y="156" width="52" height="200" rx="16" fill="#fafaf8"/>
+    <rect x="162" y="188" width="32" height="136" rx="12" fill="#1f1f1f" stroke="#fafaf8" stroke-width="10"/>
+    <rect x="318" y="188" width="32" height="136" rx="12" fill="#1f1f1f" stroke="#fafaf8" stroke-width="10"/>
   </g>
-  <rect x="56" y="240" width="40" height="32" rx="8" fill="#4ade80"/>
-  <rect x="416" y="240" width="40" height="32" rx="8" fill="#4ade80"/>
 </svg>

@@ -1,4 +1,5 @@
 import { getToken } from './api';
+import { t } from './i18n';
 
 /** Registers the service worker (offline shell + push). Safe to call once at startup. */
 export function registerServiceWorker() {
@@ -51,7 +52,7 @@ export async function enablePush(): Promise<PushState> {
       applicationServerKey: urlBase64ToUint8Array(publicKey),
     }));
   const res = await authed('/api/push/subscribe', sub.toJSON());
-  if (!res.ok) throw new Error('Could not save notification settings');
+  if (!res.ok) throw new Error(t('alerts.saveFailed'));
   return 'on';
 }
 

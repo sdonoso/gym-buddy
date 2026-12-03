@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, fmtClock, fmtDate, fmtKg, type Session } from '../api';
+import { api, fmtClock, fmtDate, fmtKg, fmtNum, type Session } from '../api';
+import { useT } from '../i18n';
+import Icon from '../components/Icon';
+import { BackButton, ErrorNote, Loading } from '../components/ui';
+import { InlineNum } from './Workout';
+import { sessionStats } from './Summary';
 
 export default function HistoryDetail() {
+  const { t } = useT();
   const { id } = useParams();
   const nav = useNavigate();
   const [s, setS] = useState<Session | null>(null);
@@ -10,19 +16,25 @@ export default function HistoryDetail() {
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
-    api
-      .session(Number(id))
-      .then(setS)
-      .catch((e) => setError(e.message));
+    api.session(Number(id)).then(setS, (e) => setError(e.message));
   }, [id]);
 
-  if (error && !s) return <p className="error">{error}</p>;
-  if (!s) return <p className="muted">Loading…</p>;
+  if (error && !s)
+    return (
+      <div className="page">
+        <BackButton to="/history" />
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+    );
+  if (!s)
+    return (
+      <div className="page">
+        <Loading />
+      </div>
+    );
 
-  const duration = s.finishedAt ? (Date.parse(s.finishedAt) - Date.parse(s.startedAt)) / 1000 : 0;
-  const allSets = s.exercises.flatMap((e) => e.sets);
-  const volume = allSets.reduce((a, x) => a + x.reps * x.weight, 0);
-  const rests = allSets.map((x) => x.restSeconds).filter((x): x is number => x != null);
+  const stats = sessionStats(s);
+  const rests = s.exercises.flatMap((e) => e.sets.map((x) => x.restSeconds)).filter((x): x is number => x != null);
   const avgRest = rests.length ? rests.reduce((a, b) => a + b, 0) / rests.length : null;
 
   async function apply(fn: () => Promise<Session>) {
@@ -35,70 +47,98 @@ export default function HistoryDetail() {
   }
 
   async function removeWorkout() {
-    if (!confirm('Delete this workout from your history? This cannot be undone.')) return;
+    if (!confirm(t('history.confirmDelete'))) return;
     await api.discardSession(s!.id);
     nav('/history', { replace: true });
   }
 
   return (
-    <>
-      <header className="row between">
-        <button className="btn ghost" onClick={() => nav('/history')}>
-          ‹ History
+    <div className="page">
+      <div className="top-bar">
+        <BackButton to="/history" label={t('nav.history')} />
+        <button className={`btn small ${editing ? 'primary-sm' : ''}`} onClick={() => setEditing(!editing)}>
+          <Icon name={editing ? 'check' : 'pencil'} size={16} />
+          {editing ? t('common.done') : t('common.edit')}
         </button>
-        <button className={`btn ${editing ? 'primary' : ''}`} onClick={() => setEditing(!editing)}>
-          {editing ? 'Done' : '✏️ Edit'}
-        </button>
-      </header>
-      <h1>{s.dayName}</h1>
-      <p className="muted">
-        {s.routineName} · {fmtDate(s.startedAt)}
-      </p>
-      {error && <p className="error">{error}</p>}
-      <div className="card stats big-stats">
-        <div>
-          <strong>{fmtClock(duration)}</strong>
-          <span>duration</span>
+      </div>
+      <div>
+        <h1 className="title">
+          <span className="light">{fmtDate(s.startedAt, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <span className="bold">{s.dayName}</span>
+        </h1>
+        <div className="small muted" style={{ marginTop: 6 }}>
+          {s.routineName}
+          {s.with.length > 0 && ` · ${t('summary.trainedWith', s.with.map((b) => b.displayName).join(', '))}`}
         </div>
-        <div>
-          <strong>{allSets.length}</strong>
-          <span>sets</span>
+      </div>
+      {editing && <div className="alert">{t('history.editingHint')}</div>}
+      <ErrorNote>{error}</ErrorNote>
+
+      <div className="stat-grid">
+        <div className="stat">
+          <strong>{fmtClock(stats.duration)}</strong>
+          <span>{t('stats.duration')}</span>
         </div>
-        <div>
-          <strong>{Math.round(volume).toLocaleString()}</strong>
-          <span>kg volume</span>
+        <div className="stat">
+          <strong>{stats.sets}</strong>
+          <span>{t('stats.sets')}</span>
         </div>
-        <div>
-          <strong>{avgRest != null ? fmtClock(avgRest) : '—'}</strong>
-          <span>avg rest</span>
+        <div className="stat">
+          <strong>{fmtNum(Math.round(stats.volume))}</strong>
+          <span>{t('stats.kgLifted')}</span>
+        </div>
+        <div className="stat">
+          <strong>{avgRest != null ? fmtClock(avgRest) : '-'}</strong>
+          <span>{t('stats.avgRest')}</span>
         </div>
       </div>
 
+      {s.notes && (
+        <div className="card small">
+          <div className="label-caps faint">{t('summary.notes')}</div>
+          {s.notes}
+        </div>
+      )}
+
       {s.exercises.map((e) => (
-        <section key={e.id} className="card">
+        <section key={e.id} className="stack tight" style={{ marginTop: 6 }}>
           <div className="row between">
             {e.sets.length > 0 ? (
-              <Link to={`/progress/${encodeURIComponent(e.name)}`}>
-                <strong>{e.name}</strong> <span className="muted">📈</span>
+              <Link
+                to={`/progress/${encodeURIComponent(e.name)}`}
+                className="row"
+                style={{ gap: 8, textDecoration: 'none' }}
+              >
+                <span className="slab" style={{ fontSize: 18, fontWeight: 500 }}>
+                  {e.name}
+                </span>
+                <Icon name="chart" size={18} label={t('progress.see')} />
               </Link>
             ) : (
-              <strong>{e.name}</strong>
+              <span className="slab" style={{ fontSize: 18, fontWeight: 500 }}>
+                {e.name}
+              </span>
             )}
-            {e.machine && <span className="chip">📍 {e.machine}</span>}
           </div>
-          <div className="muted small">
-            Target {e.targetSets} × {e.targetReps} @ {fmtKg(e.targetWeight)}
+          <div className="small muted meta">
+            {e.machine && (
+              <>
+                <Icon name="pin" size={14} />
+                {e.machine} ·{' '}
+              </>
+            )}
+            {t('history.target', e.targetSets, e.targetReps, fmtKg(e.targetWeight))}
           </div>
           {e.sets.length === 0 ? (
-            <p className="muted small">Skipped</p>
+            <p className="small faint">{t('history.skipped')}</p>
           ) : (
-            <table className="sets">
+            <table className="table">
               <thead>
                 <tr>
-                  <th>Set</th>
-                  <th>Reps</th>
-                  <th>Weight</th>
-                  <th>Rest</th>
+                  <th>{t('history.colSet')}</th>
+                  <th>{t('workout.reps')}</th>
+                  <th>{t('workout.kg')}</th>
+                  <th>{t('history.colRest')}</th>
                   {editing && <th />}
                 </tr>
               </thead>
@@ -109,27 +149,35 @@ export default function HistoryDetail() {
                     {editing ? (
                       <>
                         <td>
-                          <EditNum value={x.reps} onSave={(v) => apply(() => api.updateSet(x.id, { reps: v }))} />
+                          <InlineNum
+                            label={t('workout.reps')}
+                            value={x.reps}
+                            onSave={(v) => apply(() => api.updateSet(x.id, { reps: v }))}
+                          />
                         </td>
                         <td>
-                          <EditNum value={x.weight} onSave={(v) => apply(() => api.updateSet(x.id, { weight: v }))} />
+                          <InlineNum
+                            label={t('workout.kg')}
+                            value={x.weight}
+                            onSave={(v) => apply(() => api.updateSet(x.id, { weight: v }))}
+                          />
                         </td>
                       </>
                     ) : (
                       <>
                         <td>{x.reps}</td>
-                        <td>{fmtKg(x.weight)}</td>
+                        <td>{fmtNum(x.weight)}</td>
                       </>
                     )}
-                    <td className="muted">{x.restSeconds != null ? fmtClock(x.restSeconds) : '—'}</td>
+                    <td className="faint">{x.restSeconds != null ? fmtClock(x.restSeconds) : '-'}</td>
                     {editing && (
-                      <td>
+                      <td style={{ width: 44 }}>
                         <button
-                          className="btn icon ghost danger"
-                          aria-label="Delete set"
-                          onClick={() => confirm('Delete this set?') && apply(() => api.deleteSet(x.id))}
+                          className="icon-btn"
+                          aria-label={t('workout.deleteSet')}
+                          onClick={() => confirm(t('workout.confirmDeleteSet')) && apply(() => api.deleteSet(x.id))}
                         >
-                          ✕
+                          <Icon name="trash" size={18} />
                         </button>
                       </td>
                     )}
@@ -142,26 +190,10 @@ export default function HistoryDetail() {
       ))}
 
       {editing && (
-        <button className="btn ghost danger" onClick={removeWorkout}>
-          Delete this workout
+        <button className="btn danger" style={{ alignSelf: 'center' }} onClick={removeWorkout}>
+          {t('history.delete')}
         </button>
       )}
-    </>
-  );
-}
-
-function EditNum({ value, onSave }: { value: number; onSave: (v: number) => void }) {
-  return (
-    <input
-      className="inline-num editable"
-      type="number"
-      inputMode="decimal"
-      defaultValue={value}
-      key={value}
-      onBlur={(e) => {
-        const v = Number(e.target.value);
-        if (e.target.value !== '' && !Number.isNaN(v) && v !== value) onSave(v);
-      }}
-    />
+    </div>
   );
 }

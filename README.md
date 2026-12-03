@@ -1,4 +1,4 @@
-# 🏋️ Gym Buddy
+# Gym Buddy
 
 Simple, mobile-first gym routine tracker for training **together**.
 

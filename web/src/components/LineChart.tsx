@@ -9,7 +9,7 @@ export interface Point {
 const W = 340;
 const H = 170;
 const PAD = { top: 12, right: 12, bottom: 24, left: 40 };
-const LINE = '#2fb866'; // validated against the dark card surface (lightness band + contrast)
+const LINE = 'var(--ink)'; // single series: ink on the grey card (contrast 14:1)
 
 /** Round axis bounds to "nice" steps so gridlines land on readable numbers. */
 function niceScale(min: number, max: number, ticks = 4) {
@@ -28,20 +28,23 @@ function niceScale(min: number, max: number, ticks = 4) {
   return { lo, hi, values };
 }
 
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-
 /**
  * Single-series line chart: 2px line, 8px markers, recessive grid,
  * crosshair + pinned readout on hover/touch, arrow keys when focused.
  */
 export default function LineChart({
   title,
+  latest,
   points,
   format,
+  dateLabel: shortDate,
 }: {
   title: string;
+  /** Caption when nothing is hovered ("latest"). */
+  latest: string;
   points: Point[];
   format: (v: number) => string;
+  dateLabel: (iso: string) => string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -84,7 +87,7 @@ export default function LineChart({
       <figcaption>
         <span className="muted small">{title}</span>
         <strong>{format(a ? a.value : points[last].value)}</strong>
-        <span className="muted small">{a ? `${shortDate(a.date)}${a.detail ? ` · ${a.detail}` : ''}` : 'latest'}</span>
+        <span className="muted small">{a ? `${shortDate(a.date)}${a.detail ? ` · ${a.detail}` : ''}` : latest}</span>
       </figcaption>
       <div className="chart-wrap">
         <svg

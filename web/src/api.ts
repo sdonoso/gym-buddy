@@ -1,8 +1,12 @@
+import { errorText, getLang, locale, type Lang } from './i18n';
+
 // ---- Types (mirror the API) ----
 export interface User {
   id: number;
   username: string;
   displayName: string;
+  /** null = follow the phone's language */
+  language: Lang | null;
 }
 
 export interface Exercise {
@@ -144,10 +148,12 @@ function syncClock(res: Response) {
   if (Math.abs(offset - clockOffsetMs) > 2000) clockOffsetMs = Math.abs(offset) > 2000 ? offset : 0;
 }
 
+/** API failure; `message` is already in the user's language when we know the error code. */
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -170,17 +176,25 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, data.error ?? `Request failed (${res.status})`);
+    const code: string | undefined = data.code ?? (res.status >= 500 ? 'server_error' : undefined);
+    throw new ApiError(res.status, errorText(code, data.error ?? `Request failed (${res.status})`), code);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
 export const api = {
   register: (username: string, password: string, displayName?: string) =>
-    req<{ token: string; user: User }>('POST', '/auth/register', { username, password, displayName }),
+    req<{ token: string; user: User }>('POST', '/auth/register', {
+      username,
+      password,
+      displayName,
+      language: getLang(),
+    }),
   login: (username: string, password: string) =>
     req<{ token: string; user: User }>('POST', '/auth/login', { username, password }),
   me: () => req<{ user: User }>('GET', '/auth/me'),
+  updateMe: (patch: { displayName?: string; language?: Lang | null }) =>
+    req<{ token: string; user: User }>('PATCH', '/auth/me', patch),
 
   routines: () => req<RoutineSummary[]>('GET', '/routines'),
   routine: (id: number) => req<Routine>('GET', `/routines/${id}`),
@@ -222,6 +236,11 @@ export const fmtClock = (totalSeconds: number) => {
   const sec = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
-export const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-export const fmtKg = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} kg`;
+export const fmtDate = (
+  iso: string,
+  opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' },
+) => new Date(iso).toLocaleDateString(locale(), opts);
+/** Plain number in the user's locale (1,234.5 or 1.234,5). */
+export const fmtNum = (n: number, maxDecimals = 1) =>
+  n.toLocaleString(locale(), { maximumFractionDigits: maxDecimals });
+export const fmtKg = (n: number) => `${fmtNum(n)} kg`;

@@ -1,5 +1,5 @@
 /* Gym Buddy service worker: offline app shell + rest-over push notifications. */
-const CACHE = 'gymbuddy-v1';
+const CACHE = 'gymbuddy-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -81,7 +81,8 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       const open = clients.find((c) => new URL(c.url).origin === location.origin);
-      return open ? open.focus() : self.clients.openWindow('/');
+      // The rest alert belongs to the workout screen.
+      return open ? open.navigate('/workout').then((c) => (c ?? open).focus()) : self.clients.openWindow('/workout');
     }),
   );
 });
