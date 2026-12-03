@@ -10,7 +10,10 @@ export default function HistoryDetail() {
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
-    api.session(Number(id)).then(setS).catch((e) => setError(e.message));
+    api
+      .session(Number(id))
+      .then(setS)
+      .catch((e) => setError(e.message));
   }, [id]);
 
   if (error && !s) return <p className="error">{error}</p>;
@@ -40,45 +43,77 @@ export default function HistoryDetail() {
   return (
     <>
       <header className="row between">
-        <button className="btn ghost" onClick={() => nav('/history')}>‹ History</button>
+        <button className="btn ghost" onClick={() => nav('/history')}>
+          ‹ History
+        </button>
         <button className={`btn ${editing ? 'primary' : ''}`} onClick={() => setEditing(!editing)}>
           {editing ? 'Done' : '✏️ Edit'}
         </button>
       </header>
       <h1>{s.dayName}</h1>
-      <p className="muted">{s.routineName} · {fmtDate(s.startedAt)}</p>
+      <p className="muted">
+        {s.routineName} · {fmtDate(s.startedAt)}
+      </p>
       {error && <p className="error">{error}</p>}
       <div className="card stats big-stats">
-        <div><strong>{fmtClock(duration)}</strong><span>duration</span></div>
-        <div><strong>{allSets.length}</strong><span>sets</span></div>
-        <div><strong>{Math.round(volume).toLocaleString()}</strong><span>kg volume</span></div>
-        <div><strong>{avgRest != null ? fmtClock(avgRest) : '—'}</strong><span>avg rest</span></div>
+        <div>
+          <strong>{fmtClock(duration)}</strong>
+          <span>duration</span>
+        </div>
+        <div>
+          <strong>{allSets.length}</strong>
+          <span>sets</span>
+        </div>
+        <div>
+          <strong>{Math.round(volume).toLocaleString()}</strong>
+          <span>kg volume</span>
+        </div>
+        <div>
+          <strong>{avgRest != null ? fmtClock(avgRest) : '—'}</strong>
+          <span>avg rest</span>
+        </div>
       </div>
 
       {s.exercises.map((e) => (
         <section key={e.id} className="card">
           <div className="row between">
             {e.sets.length > 0 ? (
-              <Link to={`/progress/${encodeURIComponent(e.name)}`}><strong>{e.name}</strong> <span className="muted">📈</span></Link>
+              <Link to={`/progress/${encodeURIComponent(e.name)}`}>
+                <strong>{e.name}</strong> <span className="muted">📈</span>
+              </Link>
             ) : (
               <strong>{e.name}</strong>
             )}
             {e.machine && <span className="chip">📍 {e.machine}</span>}
           </div>
-          <div className="muted small">Target {e.targetSets} × {e.targetReps} @ {fmtKg(e.targetWeight)}</div>
+          <div className="muted small">
+            Target {e.targetSets} × {e.targetReps} @ {fmtKg(e.targetWeight)}
+          </div>
           {e.sets.length === 0 ? (
             <p className="muted small">Skipped</p>
           ) : (
             <table className="sets">
-              <thead><tr><th>Set</th><th>Reps</th><th>Weight</th><th>Rest</th>{editing && <th />}</tr></thead>
+              <thead>
+                <tr>
+                  <th>Set</th>
+                  <th>Reps</th>
+                  <th>Weight</th>
+                  <th>Rest</th>
+                  {editing && <th />}
+                </tr>
+              </thead>
               <tbody>
                 {e.sets.map((x) => (
                   <tr key={x.id}>
                     <td>{x.setNumber}</td>
                     {editing ? (
                       <>
-                        <td><EditNum value={x.reps} onSave={(v) => apply(() => api.updateSet(x.id, { reps: v }))} /></td>
-                        <td><EditNum value={x.weight} onSave={(v) => apply(() => api.updateSet(x.id, { weight: v }))} /></td>
+                        <td>
+                          <EditNum value={x.reps} onSave={(v) => apply(() => api.updateSet(x.id, { reps: v }))} />
+                        </td>
+                        <td>
+                          <EditNum value={x.weight} onSave={(v) => apply(() => api.updateSet(x.id, { weight: v }))} />
+                        </td>
                       </>
                     ) : (
                       <>
@@ -93,7 +128,9 @@ export default function HistoryDetail() {
                           className="btn icon ghost danger"
                           aria-label="Delete set"
                           onClick={() => confirm('Delete this set?') && apply(() => api.deleteSet(x.id))}
-                        >✕</button>
+                        >
+                          ✕
+                        </button>
                       </td>
                     )}
                   </tr>
@@ -104,7 +141,11 @@ export default function HistoryDetail() {
         </section>
       ))}
 
-      {editing && <button className="btn ghost danger" onClick={removeWorkout}>Delete this workout</button>}
+      {editing && (
+        <button className="btn ghost danger" onClick={removeWorkout}>
+          Delete this workout
+        </button>
+      )}
     </>
   );
 }

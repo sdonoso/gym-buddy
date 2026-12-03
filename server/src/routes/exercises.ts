@@ -34,18 +34,34 @@ export function exerciseRoutes(db: DB) {
          WHERE s.user_id = ? AND s.finished_at IS NOT NULL AND se.name = ? COLLATE NOCASE
          ORDER BY s.started_at, l.set_number`,
       )
-      .all(req.user!.id, name) as { session_id: number; started_at: string; day_name: string; reps: number; weight: number }[];
+      .all(req.user!.id, name) as {
+      session_id: number;
+      started_at: string;
+      day_name: string;
+      reps: number;
+      weight: number;
+    }[];
 
-    const bySession = new Map<number, { sessionId: number; date: string; dayName: string; sets: { reps: number; weight: number }[] }>();
+    const bySession = new Map<
+      number,
+      { sessionId: number; date: string; dayName: string; sets: { reps: number; weight: number }[] }
+    >();
     for (const row of rows) {
       if (!bySession.has(row.session_id)) {
-        bySession.set(row.session_id, { sessionId: row.session_id, date: row.started_at, dayName: row.day_name, sets: [] });
+        bySession.set(row.session_id, {
+          sessionId: row.session_id,
+          date: row.started_at,
+          dayName: row.day_name,
+          sets: [],
+        });
       }
       bySession.get(row.session_id)!.sets.push({ reps: row.reps, weight: row.weight });
     }
     res.json(
       [...bySession.values()].map((p) => {
-        const top = p.sets.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a));
+        const top = p.sets.reduce((a, b) =>
+          b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a,
+        );
         return {
           ...p,
           topWeight: top.weight,

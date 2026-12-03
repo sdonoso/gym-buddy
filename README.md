@@ -25,18 +25,18 @@ To see sharing in action, log in as `ana` in one browser and `bob` in another (o
 
 ## Scripts
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | API (tsx watch) + web (Vite) with proxy |
-| `npm test` | API integration tests (Vitest + Supertest, in-memory SQLite) |
-| `npm run seed` | Demo users, crew and 6 weeks of history |
-| `npm run typecheck` | TypeScript checks for server and web |
-| `npm run build && npm start` | Production build; the API also serves the web app on `PORT` |
+| Command                      | What it does                                                 |
+| ---------------------------- | ------------------------------------------------------------ |
+| `npm run dev`                | API (tsx watch) + web (Vite) with proxy                      |
+| `npm test`                   | API integration tests (Vitest + Supertest, in-memory SQLite) |
+| `npm run seed`               | Demo users, crew and 6 weeks of history                      |
+| `npm run typecheck`          | TypeScript checks for server and web                         |
+| `npm run build && npm start` | Production build; the API also serves the web app on `PORT`  |
 
 ## Install on your phone
 
-- **Android (Chrome):** menu ⋮ → *Install app*.
-- **iPhone (Safari):** Share → *Add to Home Screen*. Open it from the Home Screen icon, then turn on **Crew → Settings → Rest alerts** (iOS only allows notifications for Home Screen apps).
+- **Android (Chrome):** menu ⋮ → _Install app_.
+- **iPhone (Safari):** Share → _Add to Home Screen_. Open it from the Home Screen icon, then turn on **Crew → Settings → Rest alerts** (iOS only allows notifications for Home Screen apps).
 
 Notifications and installing need **HTTPS**, so they work on the deployed app, not on the `http://192.168…` dev URL.
 

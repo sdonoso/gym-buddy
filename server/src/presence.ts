@@ -22,21 +22,19 @@ export interface Presence {
  * Joining always points at the group's root session, so a group = root + everything joined to it.
  */
 export function trainingBuddies(db: DB, sessionId: number): { userId: number; displayName: string }[] {
-  const s = db.prepare('SELECT id, user_id, joined_from_session_id FROM workout_sessions WHERE id = ?').get(sessionId) as
-    | { id: number; user_id: number; joined_from_session_id: number | null }
-    | undefined;
+  const s = db
+    .prepare('SELECT id, user_id, joined_from_session_id FROM workout_sessions WHERE id = ?')
+    .get(sessionId) as { id: number; user_id: number; joined_from_session_id: number | null } | undefined;
   if (!s) return [];
   const root = s.joined_from_session_id ?? s.id;
-  return (
-    db
-      .prepare(
-        `SELECT DISTINCT u.id AS userId, u.display_name AS displayName
+  return db
+    .prepare(
+      `SELECT DISTINCT u.id AS userId, u.display_name AS displayName
          FROM workout_sessions w JOIN users u ON u.id = w.user_id
          WHERE (w.id = ? OR w.joined_from_session_id = ?) AND w.finished_at IS NULL AND w.user_id != ?
          ORDER BY w.started_at`,
-      )
-      .all(root, root, s.user_id) as { userId: number; displayName: string }[]
-  );
+    )
+    .all(root, root, s.user_id) as { userId: number; displayName: string }[];
 }
 
 /** What a user's crew-mates see while they train. Null when not training. */

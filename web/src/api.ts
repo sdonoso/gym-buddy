@@ -1,5 +1,9 @@
 // ---- Types (mirror the API) ----
-export interface User { id: number; username: string; displayName: string }
+export interface User {
+  id: number;
+  username: string;
+  displayName: string;
+}
 
 export interface Exercise {
   id?: number;
@@ -11,7 +15,11 @@ export interface Exercise {
   restSeconds: number;
   notes: string;
 }
-export interface Day { id?: number; name: string; exercises: Exercise[] }
+export interface Day {
+  id?: number;
+  name: string;
+  exercises: Exercise[];
+}
 export interface Routine {
   id: number;
   name: string;
@@ -25,7 +33,14 @@ export interface Routine {
 }
 export type RoutineSummary = Omit<Routine, 'days'> & { dayCount: number; updatedAt: string };
 
-export interface SetLog { id: number; setNumber: number; reps: number; weight: number; restSeconds: number | null; completedAt: string }
+export interface SetLog {
+  id: number;
+  setNumber: number;
+  reps: number;
+  weight: number;
+  restSeconds: number | null;
+  completedAt: string;
+}
 export interface SessionExercise {
   id: number;
   position: number;
@@ -55,33 +70,67 @@ export interface Session {
   with: Buddy[];
   exercises: SessionExercise[];
 }
-export interface Buddy { userId: number; displayName: string }
+export interface Buddy {
+  userId: number;
+  displayName: string;
+}
 export interface SessionSummary {
-  id: number; routineName: string; dayName: string; startedAt: string; finishedAt: string;
-  durationSeconds: number; exerciseCount: number; setCount: number; volume: number;
+  id: number;
+  routineName: string;
+  dayName: string;
+  startedAt: string;
+  finishedAt: string;
+  durationSeconds: number;
+  exerciseCount: number;
+  setCount: number;
+  volume: number;
 }
 export interface Crew {
-  id: number; name: string; inviteCode: string; ownerId: number;
+  id: number;
+  name: string;
+  inviteCode: string;
+  ownerId: number;
   members: { id: number; displayName: string; username: string }[];
 }
 export interface Presence {
-  userId: number; displayName: string; sessionId: number; routineName: string; dayName: string;
-  startedAt: string; restEndsAt: string | null;
+  userId: number;
+  displayName: string;
+  sessionId: number;
+  routineName: string;
+  dayName: string;
+  startedAt: string;
+  restEndsAt: string | null;
   exercise: { name: string; machine: string; setsDone: number; setsTotal: number } | null;
-  exerciseIndex: number; exerciseCount: number; totalSetsDone: number; totalSetsPlanned: number;
+  exerciseIndex: number;
+  exerciseCount: number;
+  totalSetsDone: number;
+  totalSetsPlanned: number;
   with: Buddy[];
 }
 
-export interface ExerciseSummary { name: string; sessions: number; bestWeight: number; lastAt: string }
+export interface ExerciseSummary {
+  name: string;
+  sessions: number;
+  bestWeight: number;
+  lastAt: string;
+}
 export interface ProgressPoint {
-  sessionId: number; date: string; dayName: string; sets: { reps: number; weight: number }[];
-  topWeight: number; topReps: number; est1RM: number; volume: number; totalReps: number;
+  sessionId: number;
+  date: string;
+  dayName: string;
+  sets: { reps: number; weight: number }[];
+  topWeight: number;
+  topReps: number;
+  est1RM: number;
+  volume: number;
+  totalReps: number;
 }
 
 // ---- Client ----
 const TOKEN_KEY = 'gymbuddy.token';
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+export const setToken = (t: string | null) =>
+  t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY);
 
 // Phones' clocks can be off by minutes; timers (rest, partner status) use server time instead.
 let clockOffsetMs = 0;
@@ -96,7 +145,12 @@ function syncClock(res: Response) {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -124,7 +178,8 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
 export const api = {
   register: (username: string, password: string, displayName?: string) =>
     req<{ token: string; user: User }>('POST', '/auth/register', { username, password, displayName }),
-  login: (username: string, password: string) => req<{ token: string; user: User }>('POST', '/auth/login', { username, password }),
+  login: (username: string, password: string) =>
+    req<{ token: string; user: User }>('POST', '/auth/login', { username, password }),
   me: () => req<{ user: User }>('GET', '/auth/me'),
 
   routines: () => req<RoutineSummary[]>('GET', '/routines'),

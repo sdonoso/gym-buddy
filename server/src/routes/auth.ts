@@ -6,7 +6,12 @@ import { HttpError, requireAuth, signToken, type AuthUser } from '../auth.js';
 import { parse } from '../util.js';
 
 const credentials = z.object({
-  username: z.string().trim().min(3).max(30).regex(/^[a-zA-Z0-9_.-]+$/, 'letters, numbers, _ . - only'),
+  username: z
+    .string()
+    .trim()
+    .min(3)
+    .max(30)
+    .regex(/^[a-zA-Z0-9_.-]+$/, 'letters, numbers, _ . - only'),
   password: z.string().min(6).max(100),
 });
 const registerSchema = credentials.extend({

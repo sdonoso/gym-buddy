@@ -16,7 +16,8 @@ export default function Login() {
     setError('');
     setBusy(true);
     try {
-      const r = mode === 'login' ? await api.login(username, password) : await api.register(username, password, displayName);
+      const r =
+        mode === 'login' ? await api.login(username, password) : await api.register(username, password, displayName);
       signIn(r.token, r.user);
     } catch (err) {
       setError((err as Error).message);
@@ -32,7 +33,13 @@ export default function Login() {
       <form className="card stack" onSubmit={submit}>
         <label>
           Username
-          <input value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoComplete="username" required />
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoCapitalize="none"
+            autoComplete="username"
+            required
+          />
         </label>
         {mode === 'register' && (
           <label>
@@ -56,7 +63,7 @@ export default function Login() {
           {mode === 'login' ? 'Log in' : 'Create account'}
         </button>
         <button type="button" className="btn ghost" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
-          {mode === 'login' ? "New here? Create an account" : 'Already have an account? Log in'}
+          {mode === 'login' ? 'New here? Create an account' : 'Already have an account? Log in'}
         </button>
       </form>
     </div>

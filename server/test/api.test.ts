@@ -40,8 +40,12 @@ const legDay = {
 describe('auth', () => {
   it('registers, logs in and rejects bad passwords', async () => {
     await user('ana');
-    expect((await request(app).post('/api/auth/login').send({ username: 'ANA', password: 'secret123' })).status).toBe(200);
-    expect((await request(app).post('/api/auth/login').send({ username: 'ana', password: 'nope123' })).status).toBe(401);
+    expect((await request(app).post('/api/auth/login').send({ username: 'ANA', password: 'secret123' })).status).toBe(
+      200,
+    );
+    expect((await request(app).post('/api/auth/login').send({ username: 'ana', password: 'nope123' })).status).toBe(
+      401,
+    );
     expect((await request(app).get('/api/routines')).status).toBe(401);
   });
 });
@@ -83,7 +87,11 @@ describe('workout flow', () => {
     expect((await ana.as('post', '/api/sessions', { routineId: r.id, dayId: day.id })).status).toBe(409);
 
     const squat = s.body.exercises[0];
-    const afterSet = await ana.as('post', `/api/sessions/${s.body.id}/sets`, { sessionExerciseId: squat.id, reps: 8, weight: 60 });
+    const afterSet = await ana.as('post', `/api/sessions/${s.body.id}/sets`, {
+      sessionExerciseId: squat.id,
+      reps: 8,
+      weight: 60,
+    });
     expect(afterSet.status).toBe(201);
     expect(afterSet.body.restEndsAt).not.toBeNull();
 
@@ -160,7 +168,11 @@ describe('progress & editing history', () => {
     for (const w of [60, 65]) {
       const s = (await ana.as('post', '/api/sessions', { routineId: r.id, dayId: r.days[0].id })).body;
       await ana.as('post', `/api/sessions/${s.id}/sets`, { sessionExerciseId: s.exercises[0].id, reps: 8, weight: w });
-      await ana.as('post', `/api/sessions/${s.id}/sets`, { sessionExerciseId: s.exercises[0].id, reps: 10, weight: w - 5 });
+      await ana.as('post', `/api/sessions/${s.id}/sets`, {
+        sessionExerciseId: s.exercises[0].id,
+        reps: 10,
+        weight: w - 5,
+      });
       await ana.as('post', `/api/sessions/${s.id}/finish`);
     }
     const list = (await ana.as('get', '/api/exercises')).body;
@@ -204,7 +216,11 @@ describe('train together (join a partner workout)', () => {
     // Bob has done Squat before at 80 kg.
     const bobR = (await bob.as('post', '/api/routines', legDay)).body;
     const old = (await bob.as('post', '/api/sessions', { routineId: bobR.id, dayId: bobR.days[0].id })).body;
-    await bob.as('post', `/api/sessions/${old.id}/sets`, { sessionExerciseId: old.exercises[0].id, reps: 5, weight: 80 });
+    await bob.as('post', `/api/sessions/${old.id}/sets`, {
+      sessionExerciseId: old.exercises[0].id,
+      reps: 5,
+      weight: 80,
+    });
     await bob.as('post', `/api/sessions/${old.id}/finish`);
 
     // Ana trains from a PRIVATE routine and is on Leg press.

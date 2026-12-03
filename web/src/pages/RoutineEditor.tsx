@@ -3,7 +3,13 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api, fmtKg, type Crew, type Day, type Exercise, type Routine } from '../api';
 
 const blankExercise = (): Exercise => ({
-  name: '', machine: '', sets: 3, targetReps: 10, targetWeight: 0, restSeconds: 90, notes: '',
+  name: '',
+  machine: '',
+  sets: 3,
+  targetReps: 10,
+  targetWeight: 0,
+  restSeconds: 90,
+  notes: '',
 });
 
 type Draft = Pick<Routine, 'name' | 'description' | 'crewId' | 'days'>;
@@ -32,10 +38,13 @@ export default function RoutineEditor() {
   useEffect(() => {
     api.crews().then(setCrews);
     if (!isNew) {
-      api.routine(Number(id)).then((r) => {
-        setRoutine(r);
-        setDraft({ name: r.name, description: r.description, crewId: r.crewId, days: r.days });
-      }).catch((e) => setError(e.message));
+      api
+        .routine(Number(id))
+        .then((r) => {
+          setRoutine(r);
+          setDraft({ name: r.name, description: r.description, crewId: r.crewId, days: r.days });
+        })
+        .catch((e) => setError(e.message));
     }
   }, [id, isNew]);
 
@@ -90,17 +99,27 @@ export default function RoutineEditor() {
     return (
       <>
         <header className="row between">
-          <button className="btn ghost" onClick={() => nav('/routines')}>‹ Back</button>
+          <button className="btn ghost" onClick={() => nav('/routines')}>
+            ‹ Back
+          </button>
           {routine.isOwner ? (
-            <button className="btn" onClick={() => setEditing(true)}>✏️ Edit</button>
+            <button className="btn" onClick={() => setEditing(true)}>
+              ✏️ Edit
+            </button>
           ) : (
-            <button className="btn" onClick={copy}>📄 Copy to mine</button>
+            <button className="btn" onClick={copy}>
+              📄 Copy to mine
+            </button>
           )}
         </header>
         <h1>{routine.name}</h1>
         {routine.description && <p className="muted">{routine.description}</p>}
         <p className="muted small">
-          {routine.isOwner ? (routine.crewName ? `👥 Shared with ${routine.crewName}` : '🔒 Private') : `Shared by ${routine.ownerName}`}
+          {routine.isOwner
+            ? routine.crewName
+              ? `👥 Shared with ${routine.crewName}`
+              : '🔒 Private'
+            : `Shared by ${routine.ownerName}`}
         </p>
         {error && <p className="error">{error}</p>}
         {routine.days.map((d) => (
@@ -108,7 +127,9 @@ export default function RoutineEditor() {
             <div className="row between">
               <h3>{d.name}</h3>
               {d.exercises.length > 0 && (
-                <button className="btn primary" onClick={() => startDay(d.id!)}>▶ Start</button>
+                <button className="btn primary" onClick={() => startDay(d.id!)}>
+                  ▶ Start
+                </button>
               )}
             </div>
             {d.exercises.length === 0 && <p className="muted small">No exercises</p>}
@@ -134,7 +155,9 @@ export default function RoutineEditor() {
   return (
     <>
       <header className="row between">
-        <button className="btn ghost" onClick={() => (isNew ? nav('/routines') : setEditing(false))}>Cancel</button>
+        <button className="btn ghost" onClick={() => (isNew ? nav('/routines') : setEditing(false))}>
+          Cancel
+        </button>
         <button className="btn primary" onClick={save} disabled={saving || !draft.name.trim()}>
           {saving ? 'Saving…' : 'Save'}
         </button>
@@ -143,11 +166,19 @@ export default function RoutineEditor() {
       <div className="card stack">
         <label>
           Routine name
-          <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. Push / Pull / Legs" />
+          <input
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            placeholder="e.g. Push / Pull / Legs"
+          />
         </label>
         <label>
           Description
-          <input value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="optional" />
+          <input
+            value={draft.description}
+            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+            placeholder="optional"
+          />
         </label>
         <label>
           Share with crew
@@ -156,7 +187,11 @@ export default function RoutineEditor() {
             onChange={(e) => setDraft({ ...draft, crewId: e.target.value ? Number(e.target.value) : null })}
           >
             <option value="">🔒 Private (only me)</option>
-            {crews.map((c) => <option key={c.id} value={c.id}>👥 {c.name}</option>)}
+            {crews.map((c) => (
+              <option key={c.id} value={c.id}>
+                👥 {c.name}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -164,14 +199,34 @@ export default function RoutineEditor() {
       {draft.days.map((day, di) => (
         <section key={day.id ?? `new-${di}`} className="card stack">
           <div className="row gap">
-            <input className="grow day-name" value={day.name} onChange={(e) => setDay(di, { ...day, name: e.target.value })} />
-            <button className="btn icon" onClick={() => setDraft({ ...draft, days: move(draft.days, di, -1) })} aria-label="Move day up">↑</button>
-            <button className="btn icon" onClick={() => setDraft({ ...draft, days: move(draft.days, di, 1) })} aria-label="Move day down">↓</button>
+            <input
+              className="grow day-name"
+              value={day.name}
+              onChange={(e) => setDay(di, { ...day, name: e.target.value })}
+            />
+            <button
+              className="btn icon"
+              onClick={() => setDraft({ ...draft, days: move(draft.days, di, -1) })}
+              aria-label="Move day up"
+            >
+              ↑
+            </button>
+            <button
+              className="btn icon"
+              onClick={() => setDraft({ ...draft, days: move(draft.days, di, 1) })}
+              aria-label="Move day down"
+            >
+              ↓
+            </button>
             <button
               className="btn icon danger"
               aria-label="Delete day"
-              onClick={() => confirm(`Delete ${day.name}?`) && setDraft({ ...draft, days: draft.days.filter((_, k) => k !== di) })}
-            >✕</button>
+              onClick={() =>
+                confirm(`Delete ${day.name}?`) && setDraft({ ...draft, days: draft.days.filter((_, k) => k !== di) })
+              }
+            >
+              ✕
+            </button>
           </div>
 
           {day.exercises.map((ex, ei) => {
@@ -180,23 +235,67 @@ export default function RoutineEditor() {
             return (
               <div key={ex.id ?? `new-${ei}`} className="ex-edit">
                 <div className="row gap">
-                  <input className="grow" placeholder="Exercise (e.g. Squat)" value={ex.name} onChange={(e) => setEx({ name: e.target.value })} />
-                  <button className="btn icon" onClick={() => setDay(di, { ...day, exercises: move(day.exercises, ei, -1) })} aria-label="Move up">↑</button>
-                  <button className="btn icon" onClick={() => setDay(di, { ...day, exercises: move(day.exercises, ei, 1) })} aria-label="Move down">↓</button>
-                  <button className="btn icon danger" onClick={() => setDay(di, { ...day, exercises: day.exercises.filter((_, k) => k !== ei) })} aria-label="Remove">✕</button>
+                  <input
+                    className="grow"
+                    placeholder="Exercise (e.g. Squat)"
+                    value={ex.name}
+                    onChange={(e) => setEx({ name: e.target.value })}
+                  />
+                  <button
+                    className="btn icon"
+                    onClick={() => setDay(di, { ...day, exercises: move(day.exercises, ei, -1) })}
+                    aria-label="Move up"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    className="btn icon"
+                    onClick={() => setDay(di, { ...day, exercises: move(day.exercises, ei, 1) })}
+                    aria-label="Move down"
+                  >
+                    ↓
+                  </button>
+                  <button
+                    className="btn icon danger"
+                    onClick={() => setDay(di, { ...day, exercises: day.exercises.filter((_, k) => k !== ei) })}
+                    aria-label="Remove"
+                  >
+                    ✕
+                  </button>
                 </div>
-                <input placeholder="📍 Machine / station (e.g. Leg press #2)" value={ex.machine} onChange={(e) => setEx({ machine: e.target.value })} />
+                <input
+                  placeholder="📍 Machine / station (e.g. Leg press #2)"
+                  value={ex.machine}
+                  onChange={(e) => setEx({ machine: e.target.value })}
+                />
                 <div className="grid4">
                   <NumField label="Sets" value={ex.sets} onChange={(v) => setEx({ sets: v })} min={1} />
                   <NumField label="Reps" value={ex.targetReps} onChange={(v) => setEx({ targetReps: v })} min={1} />
-                  <NumField label="Kg" value={ex.targetWeight} onChange={(v) => setEx({ targetWeight: v })} step={0.5} />
-                  <NumField label="Rest s" value={ex.restSeconds} onChange={(v) => setEx({ restSeconds: v })} step={15} />
+                  <NumField
+                    label="Kg"
+                    value={ex.targetWeight}
+                    onChange={(v) => setEx({ targetWeight: v })}
+                    step={0.5}
+                  />
+                  <NumField
+                    label="Rest s"
+                    value={ex.restSeconds}
+                    onChange={(v) => setEx({ restSeconds: v })}
+                    step={15}
+                  />
                 </div>
-                <input placeholder="Notes (optional)" value={ex.notes} onChange={(e) => setEx({ notes: e.target.value })} />
+                <input
+                  placeholder="Notes (optional)"
+                  value={ex.notes}
+                  onChange={(e) => setEx({ notes: e.target.value })}
+                />
               </div>
             );
           })}
-          <button className="btn" onClick={() => setDay(di, { ...day, exercises: [...day.exercises, blankExercise()] })}>
+          <button
+            className="btn"
+            onClick={() => setDay(di, { ...day, exercises: [...day.exercises, blankExercise()] })}
+          >
             + Add exercise
           </button>
         </section>
@@ -204,12 +303,16 @@ export default function RoutineEditor() {
 
       <button
         className="btn big"
-        onClick={() => setDraft({ ...draft, days: [...draft.days, { name: `Day ${draft.days.length + 1}`, exercises: [] }] })}
+        onClick={() =>
+          setDraft({ ...draft, days: [...draft.days, { name: `Day ${draft.days.length + 1}`, exercises: [] }] })
+        }
       >
         + Add day
       </button>
       {!isNew && routine?.isOwner && (
-        <button className="btn ghost danger" onClick={remove}>Delete routine</button>
+        <button className="btn ghost danger" onClick={remove}>
+          Delete routine
+        </button>
       )}
     </>
   );

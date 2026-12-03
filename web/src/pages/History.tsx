@@ -11,7 +11,12 @@ export default function HistoryPage() {
     <>
       <h1>History</h1>
       <div className="segmented" role="tablist">
-        <button role="tab" aria-selected={tab === 'workouts'} className={tab === 'workouts' ? 'on' : ''} onClick={() => setParams({})}>
+        <button
+          role="tab"
+          aria-selected={tab === 'workouts'}
+          className={tab === 'workouts' ? 'on' : ''}
+          onClick={() => setParams({})}
+        >
           Workouts
         </button>
         <button

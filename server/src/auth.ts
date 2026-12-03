@@ -42,7 +42,10 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
 
 /** Throwable HTTP error, handled by the app error middleware. */
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
     super(message);
   }
 }

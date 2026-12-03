@@ -29,8 +29,14 @@ const routineSchema = z.object({
 export type RoutineInput = z.infer<typeof routineSchema>;
 
 type RoutineRow = {
-  id: number; owner_id: number; crew_id: number | null; name: string; description: string;
-  updated_at: string; owner_name: string; crew_name: string | null;
+  id: number;
+  owner_id: number;
+  crew_id: number | null;
+  name: string;
+  description: string;
+  updated_at: string;
+  owner_name: string;
+  crew_name: string | null;
 };
 
 export function loadRoutine(db: DB, id: number, userId: number) {
@@ -46,7 +52,9 @@ export function loadRoutine(db: DB, id: number, userId: number) {
   if (!canView) throw new HttpError(404, 'Routine not found');
 
   const days = db.prepare('SELECT * FROM routine_days WHERE routine_id = ? ORDER BY position').all(id) as {
-    id: number; name: string; position: number;
+    id: number;
+    name: string;
+    position: number;
   }[];
   const exStmt = db.prepare('SELECT * FROM day_exercises WHERE day_id = ? ORDER BY position');
   return {
@@ -79,7 +87,9 @@ export function loadRoutine(db: DB, id: number, userId: number) {
 /** Upserts the full day/exercise tree, keeping ids of existing items stable. */
 function saveTree(db: DB, routineId: number, days: RoutineInput['days']) {
   const existingDays = new Set(
-    (db.prepare('SELECT id FROM routine_days WHERE routine_id = ?').all(routineId) as { id: number }[]).map((d) => d.id),
+    (db.prepare('SELECT id FROM routine_days WHERE routine_id = ?').all(routineId) as { id: number }[]).map(
+      (d) => d.id,
+    ),
   );
   const keptDays = new Set<number>();
   days.forEach((day, dIdx) => {
@@ -89,8 +99,9 @@ function saveTree(db: DB, routineId: number, days: RoutineInput['days']) {
       db.prepare('UPDATE routine_days SET name = ?, position = ? WHERE id = ?').run(day.name, dIdx, dayId);
     } else {
       dayId = Number(
-        db.prepare('INSERT INTO routine_days (routine_id, position, name) VALUES (?, ?, ?)').run(routineId, dIdx, day.name)
-          .lastInsertRowid,
+        db
+          .prepare('INSERT INTO routine_days (routine_id, position, name) VALUES (?, ?, ?)')
+          .run(routineId, dIdx, day.name).lastInsertRowid,
       );
     }
     keptDays.add(dayId);
@@ -186,7 +197,11 @@ export function routineRoutes(db: DB) {
     assertCrewAllowed(db, body.crewId, me);
     db.transaction(() => {
       db.prepare('UPDATE routines SET name=?, description=?, crew_id=?, updated_at=? WHERE id=?').run(
-        body.name, body.description, body.crewId, nowIso(), id,
+        body.name,
+        body.description,
+        body.crewId,
+        nowIso(),
+        id,
       );
       saveTree(db, id, body.days);
     })();

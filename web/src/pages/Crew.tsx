@@ -67,42 +67,67 @@ export default function CrewPage() {
             <div className="row between">
               <h3>{c.name}</h3>
               <button className="btn" onClick={() => share(c)}>
-                {copied === c.id ? 'Copied!' : <>Code <strong className="mono">{c.inviteCode}</strong> ⤴</>}
+                {copied === c.id ? (
+                  'Copied!'
+                ) : (
+                  <>
+                    Code <strong className="mono">{c.inviteCode}</strong> ⤴
+                  </>
+                )}
               </button>
             </div>
             <div className="members">
               {c.members.map((m) => (
                 <span key={m.id} className={`chip ${presence[m.id] ? 'live' : ''}`}>
-                  {presence[m.id] && <span className="dot" />} {m.displayName}{m.id === user?.id ? ' (you)' : ''}
+                  {presence[m.id] && <span className="dot" />} {m.displayName}
+                  {m.id === user?.id ? ' (you)' : ''}
                 </span>
               ))}
             </div>
-            {live.map((m) => <PartnerCard key={m.id} p={presence[m.id]} />)}
+            {live.map((m) => (
+              <PartnerCard key={m.id} p={presence[m.id]} />
+            ))}
             {live.length === 0 && <p className="muted small">Nobody else is training right now.</p>}
-            <button className="btn ghost danger small" onClick={() => leave(c)}>Leave crew</button>
+            <button className="btn ghost danger small" onClick={() => leave(c)}>
+              Leave crew
+            </button>
           </section>
         );
       })}
 
       {error && <p className="error">{error}</p>}
       <form className="card row gap" onSubmit={(e) => wrap(e, () => api.joinCrew(code).then(() => setCode('')))}>
-        <input className="grow mono" placeholder="Invite code" value={code} maxLength={6} onChange={(e) => setCode(e.target.value.toUpperCase())} />
-        <button className="btn primary" disabled={code.length !== 6}>Join</button>
+        <input
+          className="grow mono"
+          placeholder="Invite code"
+          value={code}
+          maxLength={6}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+        />
+        <button className="btn primary" disabled={code.length !== 6}>
+          Join
+        </button>
       </form>
       <form className="card row gap" onSubmit={(e) => wrap(e, () => api.createCrew(name).then(() => setName('')))}>
         <input className="grow" placeholder="New crew name" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn" disabled={!name.trim()}>Create</button>
+        <button className="btn" disabled={!name.trim()}>
+          Create
+        </button>
       </form>
 
       <h2>Settings</h2>
       <RestAlerts />
       <div className="card row between">
-        <span className="muted small">Signed in as <strong>{user?.displayName}</strong> (@{user?.username})</span>
+        <span className="muted small">
+          Signed in as <strong>{user?.displayName}</strong> (@{user?.username})
+        </span>
         <button
           className="btn ghost small"
           onClick={async () => {
             // Stop rest alerts to this device once nobody is signed in on it.
-            await pushState().then((s) => (s === 'on' ? disablePush() : null)).catch(() => {});
+            await pushState()
+              .then((s) => (s === 'on' ? disablePush() : null))
+              .catch(() => {});
             signOut();
           }}
         >
@@ -119,7 +144,9 @@ function RestAlerts() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    pushState().then(setState).catch(() => setState('unsupported'));
+    pushState()
+      .then(setState)
+      .catch(() => setState('unsupported'));
   }, []);
 
   async function toggle() {
@@ -135,11 +162,12 @@ function RestAlerts() {
   }
 
   const hint: Record<PushState, string> = {
-    on: 'You\'ll get a notification when your rest is over, even with the screen locked.',
+    on: "You'll get a notification when your rest is over, even with the screen locked.",
     off: 'Get a notification when your rest is over, even with the screen locked.',
     denied: 'Notifications are blocked for this site. Allow them in your browser settings.',
     'needs-install': 'On iPhone: tap Share → “Add to Home Screen”, open Gym Buddy from there, then turn this on.',
-    unsupported: 'This browser doesn\'t support notifications. The timer still beeps and vibrates while the app is open.',
+    unsupported:
+      "This browser doesn't support notifications. The timer still beeps and vibrates while the app is open.",
   };
 
   return (

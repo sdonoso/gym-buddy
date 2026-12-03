@@ -18,7 +18,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!getToken()) return;
-    api.me().then((r) => setUser(r.user)).catch(() => setToken(null)).finally(() => setLoading(false));
+    api
+      .me()
+      .then((r) => setUser(r.user))
+      .catch(() => setToken(null))
+      .finally(() => setLoading(false));
   }, []);
 
   const value = useMemo<AuthCtx>(
@@ -50,7 +54,13 @@ interface LiveCtx {
   selfVersion: number;
   refresh: () => void;
 }
-const LiveContext = createContext<LiveCtx>({ presence: {}, connected: false, crewVersion: 0, selfVersion: 0, refresh: () => {} });
+const LiveContext = createContext<LiveCtx>({
+  presence: {},
+  connected: false,
+  crewVersion: 0,
+  selfVersion: 0,
+  refresh: () => {},
+});
 export const useLive = () => useContext(LiveContext);
 
 export function LiveProvider({ children }: { children: ReactNode }) {
@@ -61,7 +71,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [selfVersion, setSelfVersion] = useState(0);
 
   const refresh = useCallback(() => {
-    api.presence().then((list) => setPresence(Object.fromEntries(list.map((p) => [p.userId, p])))).catch(() => {});
+    api
+      .presence()
+      .then((list) => setPresence(Object.fromEntries(list.map((p) => [p.userId, p]))))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -91,7 +104,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }, [user, refresh]);
 
   return (
-    <LiveContext.Provider value={{ presence, connected, crewVersion, selfVersion, refresh }}>{children}</LiveContext.Provider>
+    <LiveContext.Provider value={{ presence, connected, crewVersion, selfVersion, refresh }}>
+      {children}
+    </LiveContext.Provider>
   );
 }
 

@@ -46,15 +46,22 @@ export function createPush(db: DB, opts: { enabled?: boolean } = {}): PushServic
 
   async function send(userId: number, payload: object) {
     const subs = db.prepare('SELECT * FROM push_subscriptions WHERE user_id = ?').all(userId) as {
-      id: number; endpoint: string; p256dh: string; auth: string;
+      id: number;
+      endpoint: string;
+      p256dh: string;
+      auth: string;
     }[];
     await Promise.all(
       subs.map((s) =>
         webpush
-          .sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), {
-            TTL: 60,
-            urgency: 'high',
-          })
+          .sendNotification(
+            { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+            JSON.stringify(payload),
+            {
+              TTL: 60,
+              urgency: 'high',
+            },
+          )
           .catch((err: { statusCode?: number }) => {
             // Subscription expired or revoked → forget it.
             if (err.statusCode === 404 || err.statusCode === 410) {
@@ -86,7 +93,9 @@ export function createPush(db: DB, opts: { enabled?: boolean } = {}): PushServic
     timers.delete(userId);
     if (!enabled) return;
     const s = db
-      .prepare('SELECT id, rest_ends_at FROM workout_sessions WHERE user_id = ? AND finished_at IS NULL ORDER BY id DESC LIMIT 1')
+      .prepare(
+        'SELECT id, rest_ends_at FROM workout_sessions WHERE user_id = ? AND finished_at IS NULL ORDER BY id DESC LIMIT 1',
+      )
       .get(userId) as { id: number; rest_ends_at: string | null } | undefined;
     if (!s?.rest_ends_at) return;
     const delay = Date.parse(s.rest_ends_at) - Date.now();
@@ -94,20 +103,23 @@ export function createPush(db: DB, opts: { enabled?: boolean } = {}): PushServic
     const restEndsAt = s.rest_ends_at;
     timers.set(
       userId,
-      setTimeout(() => {
-        timers.delete(userId);
-        // Re-check: the user may have skipped or extended rest meanwhile.
-        const now = db.prepare('SELECT rest_ends_at, current_exercise_id FROM workout_sessions WHERE id = ?').get(s.id) as
-          | { rest_ends_at: string | null; current_exercise_id: number | null }
-          | undefined;
-        if (!now || now.rest_ends_at !== restEndsAt) return;
-        void send(userId, {
-          type: 'rest-over',
-          title: 'Rest is over 💪',
-          body: `Next: ${nextUpLabel(s.id, now.current_exercise_id)}`,
-          tag: `rest-${s.id}`,
-        });
-      }, Math.max(0, delay)),
+      setTimeout(
+        () => {
+          timers.delete(userId);
+          // Re-check: the user may have skipped or extended rest meanwhile.
+          const now = db
+            .prepare('SELECT rest_ends_at, current_exercise_id FROM workout_sessions WHERE id = ?')
+            .get(s.id) as { rest_ends_at: string | null; current_exercise_id: number | null } | undefined;
+          if (!now || now.rest_ends_at !== restEndsAt) return;
+          void send(userId, {
+            type: 'rest-over',
+            title: 'Rest is over 💪',
+            body: `Next: ${nextUpLabel(s.id, now.current_exercise_id)}`,
+            tag: `rest-${s.id}`,
+          });
+        },
+        Math.max(0, delay),
+      ),
     );
   }
 

@@ -42,7 +42,8 @@ if (existsSync(webDist)) {
   app.use(
     express.static(webDist, {
       setHeaders(res, path) {
-        if (path.includes(`${join('dist', 'assets')}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        if (path.includes(`${join('dist', 'assets')}`))
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         else res.setHeader('Cache-Control', 'no-cache'); // index.html, sw.js, manifest: always revalidate
       },
     }),

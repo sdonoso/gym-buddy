@@ -35,10 +35,18 @@ function Shell() {
         </Routes>
       </main>
       <nav className="tabbar">
-        <NavLink to="/" end>🏋️<span>Workout</span></NavLink>
-        <NavLink to="/routines">📋<span>Routines</span></NavLink>
-        <NavLink to="/crew">👥<span>Crew</span></NavLink>
-        <NavLink to="/history">📈<span>History</span></NavLink>
+        <NavLink to="/" end>
+          🏋️<span>Workout</span>
+        </NavLink>
+        <NavLink to="/routines">
+          📋<span>Routines</span>
+        </NavLink>
+        <NavLink to="/crew">
+          👥<span>Crew</span>
+        </NavLink>
+        <NavLink to="/history">
+          📈<span>History</span>
+        </NavLink>
       </nav>
     </LiveProvider>
   );

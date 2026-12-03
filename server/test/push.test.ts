@@ -33,11 +33,21 @@ describe('rest-over push alerts', () => {
     const reg = await request(app).post('/api/auth/register').send({ username: 'ana', password: 'secret123' });
     const as = (m: 'get' | 'post' | 'patch', url: string, body?: object) =>
       request(app)[m](url).set('Authorization', `Bearer ${reg.body.token}`).send(body);
-    await as('post', '/api/push/subscribe', { endpoint: 'https://push.example.test/1', keys: { p256dh: 'k', auth: 'a' } });
+    await as('post', '/api/push/subscribe', {
+      endpoint: 'https://push.example.test/1',
+      keys: { p256dh: 'k', auth: 'a' },
+    });
     const r = (
       await as('post', '/api/routines', {
         name: 'R',
-        days: [{ name: 'Legs', exercises: [{ name: 'Squat', machine: 'Rack 2', sets: 3, targetReps: 5, targetWeight: 100, restSeconds: 60 }] }],
+        days: [
+          {
+            name: 'Legs',
+            exercises: [
+              { name: 'Squat', machine: 'Rack 2', sets: 3, targetReps: 5, targetWeight: 100, restSeconds: 60 },
+            ],
+          },
+        ],
       })
     ).body;
     const s = (await as('post', '/api/sessions', { routineId: r.id, dayId: r.days[0].id })).body;

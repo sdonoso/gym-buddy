@@ -7,21 +7,34 @@ import { loadRoutine } from './routines.js';
 import { trainingBuddies } from '../presence.js';
 
 type SessionRow = {
-  id: number; user_id: number; routine_id: number | null; day_id: number | null; routine_name: string;
-  day_name: string; started_at: string; finished_at: string | null; current_exercise_id: number | null;
-  rest_ends_at: string | null; notes: string; joined_from_session_id: number | null;
+  id: number;
+  user_id: number;
+  routine_id: number | null;
+  day_id: number | null;
+  routine_name: string;
+  day_name: string;
+  started_at: string;
+  finished_at: string | null;
+  current_exercise_id: number | null;
+  rest_ends_at: string | null;
+  notes: string;
+  joined_from_session_id: number | null;
 };
 type SetRow = {
-  id: number; session_exercise_id: number; set_number: number; reps: number; weight: number;
-  rest_seconds: number | null; completed_at: string;
+  id: number;
+  session_exercise_id: number;
+  set_number: number;
+  reps: number;
+  weight: number;
+  rest_seconds: number | null;
+  completed_at: string;
 };
 
 const secondsBetween = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 1000));
 
 function sessionRow(db: DB, id: number, userId: number): SessionRow {
   const s = db.prepare('SELECT * FROM workout_sessions WHERE id = ? AND user_id = ?').get(id, userId) as
-    | SessionRow
-    | undefined;
+    SessionRow | undefined;
   if (!s) throw new HttpError(404, 'Workout not found');
   return s;
 }
@@ -37,16 +50,19 @@ function previousSets(db: DB, userId: number, name: string, before: string) {
     )
     .get(userId, name, before) as { id: number } | undefined;
   if (!prev) return [];
-  return (
-    db.prepare('SELECT reps, weight FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number').all(prev.id) as {
-      reps: number; weight: number;
-    }[]
-  );
+  return db
+    .prepare('SELECT reps, weight FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number')
+    .all(prev.id) as {
+    reps: number;
+    weight: number;
+  }[];
 }
 
 export function loadSession(db: DB, id: number, userId: number) {
   const s = sessionRow(db, id, userId);
-  const exercises = db.prepare('SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position').all(id) as any[];
+  const exercises = db
+    .prepare('SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position')
+    .all(id) as any[];
   const setStmt = db.prepare('SELECT * FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number');
   return {
     id: s.id,
@@ -233,7 +249,9 @@ export function sessionRoutes(db: DB, events: Events) {
           )
           .run(me, routineId, dayId, partner.routine_name, partner.day_name, nowIso(), root).lastInsertRowid,
       );
-      const exs = db.prepare('SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position').all(partner.id) as any[];
+      const exs = db
+        .prepare('SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position')
+        .all(partner.id) as any[];
       let currentId: number | null = null;
       for (const e of exs) {
         // Same exercises and machines as my partner, but MY weights when I've done it before.
@@ -244,8 +262,16 @@ export function sessionRoutes(db: DB, events: Events) {
               `INSERT INTO session_exercises (session_id, position, name, machine, target_sets, target_reps, target_weight, rest_seconds)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             )
-            .run(id, e.position, e.name, e.machine, e.target_sets, e.target_reps, mine?.weight ?? e.target_weight, e.rest_seconds)
-            .lastInsertRowid,
+            .run(
+              id,
+              e.position,
+              e.name,
+              e.machine,
+              e.target_sets,
+              e.target_reps,
+              mine?.weight ?? e.target_weight,
+              e.rest_seconds,
+            ).lastInsertRowid,
         );
         if (e.id === partner.current_exercise_id) currentId = newId; // start where my partner is
         currentId ??= newId;
@@ -283,7 +309,8 @@ export function sessionRoutes(db: DB, events: Events) {
       const ends = new Date(Date.parse(s.rest_ends_at) + body.addRestSeconds * 1000).toISOString();
       db.prepare('UPDATE workout_sessions SET rest_ends_at = ? WHERE id = ?').run(ends, s.id);
     }
-    if (body.notes !== undefined) db.prepare('UPDATE workout_sessions SET notes = ? WHERE id = ?').run(body.notes, s.id);
+    if (body.notes !== undefined)
+      db.prepare('UPDATE workout_sessions SET notes = ? WHERE id = ?').run(body.notes, s.id);
     events.presenceChanged(me);
     res.json(loadSession(db, s.id, me));
   });
@@ -358,7 +385,8 @@ export function sessionRoutes(db: DB, events: Events) {
       if (joiners.length) {
         const [newRoot, ...rest] = joiners;
         db.prepare('UPDATE workout_sessions SET joined_from_session_id = NULL WHERE id = ?').run(newRoot.id);
-        for (const j of rest) db.prepare('UPDATE workout_sessions SET joined_from_session_id = ? WHERE id = ?').run(newRoot.id, j.id);
+        for (const j of rest)
+          db.prepare('UPDATE workout_sessions SET joined_from_session_id = ? WHERE id = ?').run(newRoot.id, j.id);
       }
       db.prepare('DELETE FROM workout_sessions WHERE id = ?').run(s.id);
     })();
@@ -409,7 +437,9 @@ export function setRoutes(db: DB, events: Events) {
     db.transaction(() => {
       db.prepare('DELETE FROM set_logs WHERE id = ?').run(row.id);
       // Renumber remaining sets of that exercise.
-      const rest = db.prepare('SELECT id FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number').all(row.ex_id) as {
+      const rest = db
+        .prepare('SELECT id FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number')
+        .all(row.ex_id) as {
         id: number;
       }[];
       rest.forEach((s, i) => db.prepare('UPDATE set_logs SET set_number = ? WHERE id = ?').run(i + 1, s.id));

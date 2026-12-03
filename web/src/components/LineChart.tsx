@@ -1,6 +1,10 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
-export interface Point { date: string; value: number; detail?: string }
+export interface Point {
+  date: string;
+  value: number;
+  detail?: string;
+}
 
 const W = 340;
 const H = 170;
@@ -30,7 +34,15 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, {
  * Single-series line chart: 2px line, 8px markers, recessive grid,
  * crosshair + pinned readout on hover/touch, arrow keys when focused.
  */
-export default function LineChart({ title, points, format }: { title: string; points: Point[]; format: (v: number) => string }) {
+export default function LineChart({
+  title,
+  points,
+  format,
+}: {
+  title: string;
+  points: Point[];
+  format: (v: number) => string;
+}) {
   const [active, setActive] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -72,9 +84,7 @@ export default function LineChart({ title, points, format }: { title: string; po
       <figcaption>
         <span className="muted small">{title}</span>
         <strong>{format(a ? a.value : points[last].value)}</strong>
-        <span className="muted small">
-          {a ? `${shortDate(a.date)}${a.detail ? ` · ${a.detail}` : ''}` : 'latest'}
-        </span>
+        <span className="muted small">{a ? `${shortDate(a.date)}${a.detail ? ` · ${a.detail}` : ''}` : 'latest'}</span>
       </figcaption>
       <div className="chart-wrap">
         <svg
@@ -101,7 +111,9 @@ export default function LineChart({ title, points, format }: { title: string; po
             {shortDate(points[0].date)}
           </text>
           {last > 0 && (
-            <text x={geo.x(last)} y={H - 6} className="axis" textAnchor="end">{shortDate(points[last].date)}</text>
+            <text x={geo.x(last)} y={H - 6} className="axis" textAnchor="end">
+              {shortDate(points[last].date)}
+            </text>
           )}
 
           {active !== null && (
