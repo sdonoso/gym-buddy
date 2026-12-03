@@ -8,6 +8,7 @@ import { createApp } from './app.js';
 import { attachRealtime } from './realtime.js';
 import type { Events } from './util.js';
 import { createPush } from './push.js';
+import { claudeReader } from './routes/import.js';
 
 // PORT is honored only in production (hosting platforms set it); in dev the API stays on 4000
 // so it never collides with the Vite dev server, which proxies /api to it.
@@ -34,6 +35,8 @@ const app = createApp(
     membershipChanged: (u, c, j) => realtime?.membershipChanged(u, c, j),
   },
   push,
+  // Import from text is on only when an Anthropic API key is configured.
+  process.env.ANTHROPIC_API_KEY ? claudeReader() : null,
 );
 
 // In production, serve the built web app from the same origin.

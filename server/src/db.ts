@@ -128,6 +128,14 @@ const migrations: string[] = [
   ALTER TABLE session_exercises ADD COLUMN superset_with_next INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE session_exercises ADD COLUMN notes TEXT NOT NULL DEFAULT '';
   `,
+  /* 6 — how many routines each user imported from text per day (the AI call costs money) */ `
+  CREATE TABLE import_usage (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, day)
+  );
+  `,
 ];
 
 export function openDb(path = process.env.DB_PATH ?? './gym-buddy.db'): DB {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, fmtClock, fmtPlan, type Crew, type Day, type Exercise, type Routine } from '../api';
 import { useT } from '../i18n';
 import Icon from '../components/Icon';
@@ -48,9 +48,13 @@ export default function RoutineEditor() {
   const { id } = useParams();
   const isNew = !id;
   const nav = useNavigate();
+  // A routine imported from text arrives here as an unsaved draft.
+  const imported = (useLocation().state as { draft?: Draft } | null)?.draft;
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [draft, setDraft] = useState<Draft | null>(
-    isNew ? { name: '', description: '', crewId: null, days: [{ name: t('editor.dayN', 1), exercises: [] }] } : null,
+    isNew
+      ? (imported ?? { name: '', description: '', crewId: null, days: [{ name: t('editor.dayN', 1), exercises: [] }] })
+      : null,
   );
   const [crews, setCrews] = useState<Crew[]>([]);
   const [error, setError] = useState('');
@@ -257,6 +261,7 @@ export default function RoutineEditor() {
         </button>
       </div>
       <ErrorNote>{error}</ErrorNote>
+      {isNew && imported && <div className="alert">{t('import.check')}</div>}
 
       <label className="field">
         <span className="sr-only">{t('editor.name')}</span>

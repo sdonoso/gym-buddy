@@ -218,6 +218,9 @@ export const api = {
   saveRoutine: (id: number, r: Partial<Routine>) => req<Routine>('PUT', `/routines/${id}`, r),
   deleteRoutine: (id: number) => req<void>('DELETE', `/routines/${id}`),
   copyRoutine: (id: number) => req<Routine>('POST', `/routines/${id}/copy`),
+  /** Reads a routine out of pasted text; returns an unsaved draft for the editor. */
+  importRoutine: (text: string) =>
+    req<Pick<Routine, 'name' | 'description' | 'crewId' | 'days'>>('POST', '/routines/import', { text }),
 
   crews: () => req<Crew[]>('GET', '/crews'),
   createCrew: (name: string) => req<Crew>('POST', '/crews', { name }),

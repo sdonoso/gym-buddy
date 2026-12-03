@@ -11,6 +11,7 @@ import WorkoutPage from './pages/Workout';
 import SummaryPage from './pages/Summary';
 import RoutinesPage from './pages/Routines';
 import RoutineEditor from './pages/RoutineEditor';
+import ImportRoutine from './pages/ImportRoutine';
 import CrewPage from './pages/Crew';
 import HistoryPage from './pages/History';
 import HistoryDetail from './pages/HistoryDetail';
@@ -72,6 +73,7 @@ function Shell() {
             <Route path="/workout/:id/done" element={<SummaryPage />} />
             <Route path="/routines" element={<RoutinesPage />} />
             <Route path="/routines/new" element={<RoutineEditor />} />
+            <Route path="/routines/import" element={<ImportRoutine />} />
             <Route path="/routines/:id" element={<RoutineEditor />} />
             <Route path="/crew" element={<CrewPage />} />
             <Route path="/history" element={<HistoryPage />} />

@@ -37,6 +37,9 @@ export default function RoutinesPage() {
           <Icon name="plus" size={22} />
         </Link>
       </div>
+      <Link to="/routines/import" className="link-btn" style={{ alignSelf: 'flex-start' }}>
+        {t('routines.import')}
+      </Link>
       <ErrorNote>{error}</ErrorNote>
 
       {!list ? (

@@ -8,15 +8,23 @@ import { crewRoutes } from './routes/crews.js';
 import { sessionRoutes, setRoutes } from './routes/sessions.js';
 import { exerciseRoutes } from './routes/exercises.js';
 import { createPush, type PushService } from './push.js';
+import { importRoutes, type RoutineReader } from './routes/import.js';
 import { noopEvents, type Events } from './util.js';
 
-export function createApp(db: DB, events: Events = noopEvents, push: PushService = createPush(db, { enabled: false })) {
+export function createApp(
+  db: DB,
+  events: Events = noopEvents,
+  push: PushService = createPush(db, { enabled: false }),
+  /** Reads a routine out of free text; null when no AI key is set up (import is then off). */
+  reader: RoutineReader | null = null,
+) {
   const app = express();
   app.use(cors());
   app.use(express.json({ limit: '200kb' }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes(db));
+  app.use('/api/routines/import', requireAuth, importRoutes(db, reader));
   app.use('/api/routines', requireAuth, routineRoutes(db));
   app.use('/api/crews', requireAuth, crewRoutes(db, events));
   app.use('/api/sessions', requireAuth, sessionRoutes(db, events));

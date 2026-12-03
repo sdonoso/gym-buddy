@@ -29,7 +29,7 @@ const daySchema = z.object({
   name: z.string().trim().min(1).max(60),
   exercises: z.array(exerciseSchema).max(40).default([]),
 });
-const routineSchema = z.object({
+export const routineSchema = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().max(500).default(''),
   crewId: z.number().int().positive().nullable().default(null),

@@ -51,6 +51,7 @@ fly volumes create gym_buddy_data --size 1
 fly secrets set JWT_SECRET=$(openssl rand -hex 32)
 npx web-push generate-vapid-keys          # then:
 fly secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:you@example.com
+fly secrets set ANTHROPIC_API_KEY=...       # optional: import routines from text
 fly deploy
 ```
 
@@ -65,6 +66,8 @@ Any Docker host works the same way: build the `Dockerfile`, mount a volume at `/
 - `DB_PATH` – SQLite file path (default `./gym-buddy.db`)
 - `API_PORT` / `PORT` – API port (dev: 4000; production uses `PORT`)
 - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` – Web Push keys for rest alerts (auto-generated in dev)
+- `ANTHROPIC_API_KEY` – turns on "Import from text" (a pasted routine is read by Claude and opened in the editor, unsaved). Without it the feature says it is not available. Each user can import 10 times a day.
+- `IMPORT_MODEL` – Claude model for imports (default `claude-opus-5-5`)
 
 ## Structure
 
