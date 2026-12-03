@@ -1,0 +1,52 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-12-02T21:10:00Z" },
+  "title": "Gym Buddy — UI directions",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 300, "w": 390, "h": 844, "title": "A1 · Welcome" },
+    "A2-Home.dc.html": { "x": 470, "y": 300, "w": 390, "h": 844, "title": "A2 · Home" },
+    "A3-Workout.dc.html": { "x": 940, "y": 300, "w": 390, "h": 844, "title": "A3 · Workout" },
+    "A4-Rest.dc.html": { "x": 1410, "y": 300, "w": 390, "h": 844, "title": "A4 · Rest timer" },
+    "A5-Crew.dc.html": { "x": 1880, "y": 300, "w": 390, "h": 844, "title": "A5 · Crew live" },
+    "A16-WorkoutES.dc.html": { "x": 2350, "y": 300, "w": 390, "h": 844, "title": "A16 · Workout in Spanish" },
+    "A6-Login.dc.html": { "x": 0, "y": 1264, "w": 390, "h": 844, "title": "A6 · Log in (error state)" },
+    "A7-Signup.dc.html": { "x": 470, "y": 1264, "w": 390, "h": 844, "title": "A7 · Sign up (Spanish)" },
+    "A8-Routines.dc.html": { "x": 940, "y": 1264, "w": 390, "h": 844, "title": "A8 · Routines" },
+    "A9-RoutineEditor.dc.html": { "x": 1410, "y": 1264, "w": 390, "h": 844, "title": "A9 · Routine editor" },
+    "A10-Finish.dc.html": { "x": 1880, "y": 1264, "w": 390, "h": 844, "title": "A10 · Workout summary" },
+    "A17-States.dc.html": { "x": 2350, "y": 1264, "w": 390, "h": 844, "title": "A17 · Loading, offline, toast" },
+    "A11-History.dc.html": { "x": 0, "y": 2228, "w": 390, "h": 844, "title": "A11 · History" },
+    "A12-SessionDetail.dc.html": { "x": 470, "y": 2228, "w": 390, "h": 844, "title": "A12 · Past workout (editing)" },
+    "A13-Progress.dc.html": { "x": 940, "y": 2228, "w": 390, "h": 844, "title": "A13 · Progress" },
+    "A14-CrewEmpty.dc.html": { "x": 1410, "y": 2228, "w": 390, "h": 844, "title": "A14 · Crew, not joined yet" },
+    "A15-Profile.dc.html": { "x": 1880, "y": 2228, "w": 390, "h": 844, "title": "A15 · Profile and settings" },
+    "B1-Home.dc.html": { "x": 0, "y": 3592, "w": 390, "h": 844, "title": "B1 · Home" },
+    "B2-Workout.dc.html": { "x": 470, "y": 3592, "w": 390, "h": 844, "title": "B2 · Workout" },
+    "B3-Rest.dc.html": { "x": 940, "y": 3592, "w": 390, "h": 844, "title": "B3 · Rest timer" },
+    "B4-Crew.dc.html": { "x": 1410, "y": 3592, "w": 390, "h": 844, "title": "B4 · Crew live" },
+    "C1-Home.dc.html": { "x": 0, "y": 4856, "w": 390, "h": 844, "title": "C1 · Home" },
+    "C2-Workout.dc.html": { "x": 470, "y": 4856, "w": 390, "h": 844, "title": "C2 · Workout" },
+    "C3-Rest.dc.html": { "x": 940, "y": 4856, "w": 390, "h": 844, "title": "C3 · Rest timer" },
+    "C4-Crew.dc.html": { "x": 1410, "y": 4856, "w": 390, "h": 844, "title": "C4 · Crew live" }
+  },
+  "order": [
+    "Main.dc.html", "A2-Home.dc.html", "A3-Workout.dc.html", "A4-Rest.dc.html", "A5-Crew.dc.html", "A16-WorkoutES.dc.html",
+    "A6-Login.dc.html", "A7-Signup.dc.html", "A8-Routines.dc.html", "A9-RoutineEditor.dc.html", "A10-Finish.dc.html", "A17-States.dc.html",
+    "A11-History.dc.html", "A12-SessionDetail.dc.html", "A13-Progress.dc.html", "A14-CrewEmpty.dc.html", "A15-Profile.dc.html",
+    "B1-Home.dc.html", "B2-Workout.dc.html", "B3-Rest.dc.html", "B4-Crew.dc.html",
+    "C1-Home.dc.html", "C2-Workout.dc.html", "C3-Rest.dc.html", "C4-Crew.dc.html"
+  ],
+  "notes": {
+    "titleA": { "x": 0, "y": 0, "text": "A — Monochrome editorial (chosen)", "kind": "title1", "maxW": 2740 },
+    "titleB": { "x": 0, "y": 3292, "text": "B — Warm accent (not chosen)", "kind": "title1", "maxW": 1800 },
+    "titleC": { "x": 0, "y": 4556, "text": "C — Gym floor dark (not chosen)", "kind": "title1", "maxW": 1800 },
+    "noteA": { "x": 2820, "y": 300, "w": 380, "text": "A: black, white and one warm grey. Slab-serif headings (Roboto Slab) over Inter. Dark hero cards with line drawings, circular arrow buttons. Calm and premium; closest to the black-and-white samples.", "size": "m", "fill": "gray" },
+    "noteDecisions": { "x": 2820, "y": 1264, "w": 380, "text": "Decisions: tabs are Home, Routines, Crew, History (progress lives inside History). Light theme only. English and Spanish; A7 and A16 check that the longer Spanish text fits. No emojis: icons are Tabler Icons (MIT), large equipment drawings are our own line art. Profile opens from the avatar on Home.", "size": "m", "fill": "gray" },
+    "noteFlow": { "x": 2350, "y": 2228, "w": 380, "text": "Clickable flow: Welcome, Log in or Sign up, Home, Workout, Rest, Summary, History, Past workout, Progress. Nav tabs link between Home, Routines, Crew and History.", "size": "m", "fill": "gray" },
+    "noteB": { "x": 1880, "y": 3592, "w": 360, "text": "B: soft grey ground, white rounded cards, deep navy actions, amber accent for numbers and progress. Poppins throughout. Friendly and warm; closest to the yellow sample.", "size": "m", "fill": "orange" },
+    "noteC": { "x": 1880, "y": 4856, "w": 360, "text": "C: near-black ground, one lime accent, oversized numerals. Built for glancing at the phone between sets under gym lighting. Same layout ideas as A and B, tuned for contrast.", "size": "m", "fill": "green" }
+  },
+  "designSystems": []
+}

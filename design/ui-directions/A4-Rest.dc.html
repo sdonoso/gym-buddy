@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A4 Rest timer — Monochrome editorial</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@300;500;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1f1f1f}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #fafaf8; font-family: Inter, system-ui, sans-serif; color: #1f1f1f; display: flex; flex-direction: column; align-items: center; padding: 64px 28px 36px; gap: 20px">
+  <div style="align-self: stretch; display: flex; justify-content: space-between; align-items: center">
+    <div style="font-family: 'Roboto Slab', serif; font-size: 26px; line-height: 1.15"><span style="font-weight: 300; color: #4a4a48">Take a</span><br><strong style="font-weight: 700">Breath</strong></div>
+    <div style="font-size: 13px; color: #5c5c59; text-align: right">Back squat<br>set 2 of 4 done</div>
+  </div>
+
+  <div style="position: relative; width: 290px; height: 290px; margin-top: 12px">
+    <svg width="290" height="290" viewBox="0 0 290 290" role="img" aria-label="Rest timer, 1 minute 24 seconds left of 2 minutes">
+      <circle cx="145" cy="145" r="128" fill="none" stroke="#e3e3df" stroke-width="10"></circle>
+      <circle cx="145" cy="145" r="128" fill="none" stroke="#1f1f1f" stroke-width="10" stroke-linecap="round" stroke-dasharray="563 805" transform="rotate(-90 145 145)"></circle>
+      <circle cx="145" cy="145" r="104" fill="none" stroke="#1f1f1f" stroke-width="1.5" stroke-dasharray="2 8"></circle>
+    </svg>
+    <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
+      <div style="font-family: 'Roboto Slab', serif; font-size: 72px; font-weight: 500; letter-spacing: -1px; font-variant-numeric: tabular-nums; line-height: 1">1:24</div>
+      <div style="font-size: 13px; color: #5c5c59; margin-top: 8px">of 2:00 rest</div>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 14px">
+    <button style="width: 76px; height: 48px; border-radius: 999px; border: 1.5px solid #1f1f1f; background: transparent; font: 600 15px Inter, sans-serif; color: #1f1f1f">−15s</button>
+    <button style="width: 76px; height: 48px; border-radius: 999px; border: 1.5px solid #1f1f1f; background: transparent; font: 600 15px Inter, sans-serif; color: #1f1f1f">+15s</button>
+  </div>
+
+  <div style="align-self: stretch; margin-top: auto; border-radius: 20px; background: #efefec; padding: 16px; display: flex; align-items: center; gap: 14px">
+    <div style="width: 52px; height: 52px; border-radius: 14px; background: #fafaf8; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1f1f1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h20"></path><rect x="3.5" y="7" width="3" height="10" rx="1"></rect><rect x="17.5" y="7" width="3" height="10" rx="1"></rect><rect x="6.5" y="9" width="2" height="6" rx=".6"></rect><rect x="15.5" y="9" width="2" height="6" rx=".6"></rect></svg>
+    </div>
+    <div style="flex-grow: 1">
+      <div style="font-size: 12px; color: #5c5c59; letter-spacing: 1px; text-transform: uppercase">Next</div>
+      <div style="font-weight: 600; font-size: 15px">Set 3 · 8 × 72.5 kg</div>
+      <div style="font-size: 13px; color: #5c5c59">Bob is using the rack now</div>
+    </div>
+  </div>
+
+  <a href="A3-Workout.dc.html" style="align-self: stretch; height: 60px; border-radius: 18px; background: #1f1f1f; color: #fafaf8; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; font-family: 'Roboto Slab', serif; font-size: 18px; font-weight: 500">Skip rest
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
