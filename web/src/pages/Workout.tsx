@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { api, fmtClock, fmtKg, fmtNum, serverNow, type Presence, type Session, type SessionExercise } from '../api';
+import {
+  api,
+  fmtClock,
+  fmtPlan,
+  fmtSet,
+  serverNow,
+  supersetOf,
+  type Presence,
+  type Session,
+  type SessionExercise,
+} from '../api';
 import { useLive, useTick } from '../state';
 import { useT } from '../i18n';
 import Icon from '../components/Icon';
@@ -49,6 +59,8 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   const buddies = session.with.map((b) => presence[b.userId]).filter((p): p is Presence => !!p);
   const buddiesOn = (name: string) => buddies.filter((b) => b.exercise?.name.toLowerCase() === name.toLowerCase());
   const elapsed = (serverNow() - Date.parse(session.startedAt)) / 1000;
+  const group = current ? supersetOf(session.exercises, current) : [];
+  const nextInGroup = current?.supersetWithNext ? group[group.indexOf(current) + 1] : undefined;
 
   async function run(fn: () => Promise<Session | void>) {
     setError('');
@@ -121,21 +133,27 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
             <h1 className="slab" style={{ margin: 0, fontSize: 34, fontWeight: 500, lineHeight: 1.05 }}>
               {current.name}
             </h1>
-            {current.machine && (
-              <span className="tag">
-                <Icon name="pin" size={15} />
-                {current.machine}
-              </span>
+            {(current.machine || group.length > 1) && (
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                {current.machine && (
+                  <span className="tag">
+                    <Icon name="pin" size={15} />
+                    {current.machine}
+                  </span>
+                )}
+                {group.length > 1 && (
+                  <span className="tag">
+                    {t('workout.superset')} {group.indexOf(current) + 1}/{group.length}
+                  </span>
+                )}
+              </div>
             )}
             <div className="small muted">
-              {t(
-                'workout.target',
-                current.targetSets,
-                current.targetReps,
-                fmtKg(current.targetWeight),
-                fmtClock(current.restSeconds),
-              )}
+              {nextInGroup
+                ? t('workout.targetSuperset', fmtPlan(current, current.targetSets), nextInGroup.name)
+                : t('workout.target', fmtPlan(current, current.targetSets), fmtClock(current.restSeconds))}
             </div>
+            {current.notes && <div className="small muted">{current.notes}</div>}
           </div>
         )}
       </header>
@@ -201,7 +219,7 @@ function ExerciseSets(props: {
     const last = ex.sets.at(-1);
     const prev = ex.previous[n] ?? ex.previous.at(-1);
     return {
-      reps: last?.reps ?? prev?.reps ?? ex.targetReps,
+      reps: last?.reps ?? prev?.reps ?? ex.repsMax,
       weight: last?.weight ?? prev?.weight ?? ex.targetWeight,
     };
   };
@@ -217,10 +235,14 @@ function ExerciseSets(props: {
 
   const complete = n >= ex.targetSets;
   const prevThis = ex.previous[n];
+  const timed = ex.unit === 'seconds';
+  const countLabel = timed ? t('workout.seconds') : t('workout.reps');
+  // A hold with no weight (plank) needs no kg stepper; reps exercises keep it to add weight later.
+  const showWeight = !timed || weight > 0 || ex.targetWeight > 0;
   const planned = Array.from({ length: Math.max(0, ex.targetSets - n - 1) }, (_, i) => n + 2 + i);
   const plannedLabel = (setNo: number) => {
     const p = ex.previous[setNo - 1];
-    return `${p?.reps ?? ex.targetReps} × ${fmtKg(p?.weight ?? ex.targetWeight)}`;
+    return fmtSet(p?.reps ?? ex.repsMax, p?.weight ?? ex.targetWeight, ex.unit);
   };
 
   return (
@@ -230,7 +252,7 @@ function ExerciseSets(props: {
           editing === s.id ? (
             <div key={s.id} className="set-row" style={{ gridTemplateColumns: '56px auto auto 1fr 44px' }}>
               <span className="faint">{t('workout.set', s.setNumber)}</span>
-              <InlineNum label={t('workout.reps')} value={s.reps} onSave={(v) => props.onEditSet(s.id, { reps: v })} />
+              <InlineNum label={countLabel} value={s.reps} onSave={(v) => props.onEditSet(s.id, { reps: v })} />
               <InlineNum
                 label={t('workout.kg')}
                 value={s.weight}
@@ -246,9 +268,7 @@ function ExerciseSets(props: {
           ) : (
             <div key={s.id} className="set-row">
               <span className="faint">{t('workout.set', s.setNumber)}</span>
-              <span className="strong num">
-                {s.reps} × {fmtKg(s.weight)}
-              </span>
+              <span className="strong num">{fmtSet(s.reps, s.weight, ex.unit)}</span>
               <span className="small faint num">
                 {s.restSeconds != null ? t('workout.restShort', fmtClock(s.restSeconds)) : ''}
               </span>
@@ -268,27 +288,29 @@ function ExerciseSets(props: {
             <strong>{complete ? t('workout.extraSet') : t('workout.set', n + 1)}</strong>
             {prevThis && (
               <span className="small faint">
-                {t('workout.lastTime', `${prevThis.reps} × ${fmtNum(prevThis.weight)}`)}
+                {t('workout.lastTime', fmtSet(prevThis.reps, prevThis.weight, ex.unit))}
               </span>
             )}
           </div>
           <div className="steppers">
             <Stepper
-              unit={t('workout.reps')}
+              unit={countLabel}
               value={reps}
               onChange={setReps}
-              step={1}
+              step={timed ? 5 : 1}
               less={t('workout.fewerReps')}
               more={t('workout.moreReps')}
             />
-            <Stepper
-              unit={t('workout.kg')}
-              value={weight}
-              onChange={setWeight}
-              step={2.5}
-              less={t('workout.lessWeight')}
-              more={t('workout.moreWeight')}
-            />
+            {showWeight && (
+              <Stepper
+                unit={t('workout.kg')}
+                value={weight}
+                onChange={setWeight}
+                step={2.5}
+                less={t('workout.lessWeight')}
+                more={t('workout.moreWeight')}
+              />
+            )}
           </div>
         </div>
 
@@ -368,6 +390,14 @@ export function InlineNum({ value, onSave, label }: { value: number; onSave: (v:
 }
 
 // ------------------------------------------------------------------ rest
+/** The exercise of the most recent set (in a superset, not the same as the current one). */
+function lastLogged(s: Session) {
+  let best: { ex: SessionExercise; at: string } | null = null;
+  for (const ex of s.exercises)
+    for (const x of ex.sets) if (!best || x.completedAt >= best.at) best = { ex, at: x.completedAt };
+  return best?.ex;
+}
+
 function lastSetTime(s: Session) {
   const times = s.exercises.flatMap((e) => e.sets.map((x) => x.completedAt));
   return times.sort().at(-1) ?? s.startedAt;
@@ -393,18 +423,20 @@ function RestScreen(props: { session: Session; buddies: Presence[]; onAdd: (s: n
 
   // What was just done, and what comes next.
   const cur = session.exercises.find((e) => e.id === session.currentExerciseId);
-  const justDone = cur ? t('workout.setsDoneOf', cur.sets.length, cur.targetSets) : '';
+  const last = lastLogged(session) ?? cur;
+  const justDone = last ? t('workout.setsDoneOf', last.sets.length, last.targetSets) : '';
   const nextEx =
     cur && cur.sets.length < cur.targetSets ? cur : session.exercises.find((e) => e.sets.length < e.targetSets);
   let nextLine = t('workout.allDone');
   if (nextEx) {
     const i = nextEx.sets.length;
     const ref = nextEx.sets.at(-1) ?? nextEx.previous[i];
-    const what = `${ref?.reps ?? nextEx.targetReps} × ${fmtKg(ref?.weight ?? nextEx.targetWeight)}`;
-    nextLine =
-      nextEx === cur
-        ? `${t('workout.set', i + 1)} · ${what}`
-        : `${nextEx.name}${nextEx.machine ? ` · ${nextEx.machine}` : ''}`;
+    const what = fmtSet(ref?.reps ?? nextEx.repsMax, ref?.weight ?? nextEx.targetWeight, nextEx.unit);
+    const setLine = `${t('workout.set', i + 1)} · ${what}`;
+    if (nextEx === last) nextLine = setLine;
+    else if (nextEx === cur)
+      nextLine = `${nextEx.name} · ${setLine}`; // next round of a superset
+    else nextLine = `${nextEx.name}${nextEx.machine ? ` · ${nextEx.machine}` : ''}`;
   }
   const buddyThere = nextEx && props.buddies.find((b) => b.exercise?.name.toLowerCase() === nextEx.name.toLowerCase());
 
@@ -424,9 +456,9 @@ function RestScreen(props: { session: Session; buddies: Presence[]; onAdd: (s: n
               {over ? t('rest.overLine2') : t('rest.line2')}
             </span>
           </h2>
-          {cur && (
+          {last && (
             <div className="small muted" style={{ textAlign: 'right' }}>
-              {cur.name}
+              {last.name}
               <br />
               {justDone}
             </div>

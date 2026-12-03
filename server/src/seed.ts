@@ -36,21 +36,24 @@ if (!db.prepare('SELECT 1 FROM routines WHERE owner_id = ?').get(ana)) {
       "INSERT INTO routines (owner_id, crew_id, name, description) VALUES (?, ?, 'Strength 2-day', 'Demo routine')",
     )
     .run(ana, crew.id).lastInsertRowid;
-  const days: [string, [string, string, number, number, number, number][]][] = [
+  // [name, machine, sets, reps min, reps max, kg, rest, unit, superset with next]
+  type Ex = [string, string, number, number, number, number, number, ('reps' | 'seconds')?, boolean?];
+  const days: [string, Ex[]][] = [
     [
       'Day 1 – Legs',
       [
-        ['Back squat', 'Squat rack 2', 4, 8, 60, 120],
-        ['Leg press', 'Leg press #1', 3, 12, 120, 90],
-        ['Leg curl', 'Leg curl machine', 3, 12, 35, 60],
+        ['Back squat', 'Squat rack 2', 4, 8, 8, 60, 120],
+        ['Leg press', 'Leg press #1', 3, 10, 12, 120, 90],
+        ['Leg curl', 'Leg curl machine', 3, 10, 12, 35, 60],
       ],
     ],
     [
       'Day 2 – Full body',
       [
-        ['Bench press', 'Bench 3', 4, 8, 50, 120],
-        ['Lat pulldown', 'Cable station A', 3, 10, 45, 90],
-        ['Shoulder press', 'Dumbbell area', 3, 10, 14, 75],
+        ['Bench press', 'Bench 3', 4, 6, 8, 50, 120],
+        ['Lat pulldown', 'Cable station A', 3, 8, 12, 45, 0, 'reps', true],
+        ['Shoulder press', 'Dumbbell area', 3, 8, 12, 14, 90],
+        ['Plank', '', 3, 30, 45, 0, 60, 'seconds'],
       ],
     ],
   ];
@@ -58,13 +61,14 @@ if (!db.prepare('SELECT 1 FROM routines WHERE owner_id = ?').get(ana)) {
     const did = db
       .prepare('INSERT INTO routine_days (routine_id, position, name) VALUES (?, ?, ?)')
       .run(rid, i, name).lastInsertRowid;
-    exercises.forEach(([n, m, sets, reps, w, rest], j) =>
+    exercises.forEach(([n, m, sets, min, max, w, rest, unit = 'reps', superset = false], j) =>
       db
         .prepare(
-          `INSERT INTO day_exercises (day_id, position, name, machine, sets, target_reps, target_weight, rest_seconds)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO day_exercises (day_id, position, name, machine, sets, reps_min, reps_max, unit, target_weight,
+             rest_seconds, superset_with_next)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(did, j, n, m, sets, reps, w, rest),
+        .run(did, j, n, m, sets, min, max, unit, w, rest, superset ? 1 : 0),
     );
   });
 }
@@ -95,14 +99,25 @@ if (!db.prepare('SELECT 1 FROM workout_sessions WHERE user_id = ? AND finished_a
       exercises.forEach((e, i) => {
         const seId = db
           .prepare(
-            `INSERT INTO session_exercises (session_id, position, name, machine, target_sets, target_reps, target_weight, rest_seconds)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO session_exercises (session_id, position, name, machine, target_sets, reps_min, reps_max,
+               target_weight, rest_seconds)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
-          .run(sid, i, e.name, e.machine, e.sets, e.target_reps, e.target_weight, e.rest_seconds).lastInsertRowid;
+          .run(
+            sid,
+            i,
+            e.name,
+            e.machine,
+            e.sets,
+            e.reps_min,
+            e.reps_max,
+            e.target_weight,
+            e.rest_seconds,
+          ).lastInsertRowid;
         for (let set = 1; set <= e.sets; set++) {
           t += 60_000 + e.rest_seconds * 1000;
           const weight = e.target_weight + bump * (i === 1 ? 2 : 1);
-          const reps = e.target_reps - (set === e.sets && week % 2 ? 1 : 0);
+          const reps = e.reps_max - (set === e.sets && week % 2 ? 1 : 0);
           const rest = set < e.sets ? e.rest_seconds + ((week * 7 + set * 13) % 30) - 10 : null;
           db.prepare(
             'INSERT INTO set_logs (session_exercise_id, set_number, reps, weight, rest_seconds, completed_at) VALUES (?, ?, ?, ?, ?, ?)',

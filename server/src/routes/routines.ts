@@ -6,16 +6,24 @@ import { idParam, nowIso, parse } from '../util.js';
 import { isCrewMember } from './crews.js';
 import type { DayExerciseRow } from '../rows.js';
 
-const exerciseSchema = z.object({
-  id: z.number().int().positive().optional(),
-  name: z.string().trim().min(1).max(80),
-  machine: z.string().trim().max(60).default(''),
-  sets: z.number().int().min(1).max(20),
-  targetReps: z.number().int().min(1).max(200),
-  targetWeight: z.number().min(0).max(2000),
-  restSeconds: z.number().int().min(0).max(900),
-  notes: z.string().max(500).default(''),
-});
+export const exerciseSchema = z
+  .object({
+    id: z.number().int().positive().optional(),
+    name: z.string().trim().min(1).max(80),
+    machine: z.string().trim().max(60).default(''),
+    sets: z.number().int().min(1).max(20),
+    /** Target range; a fixed target is min = max. Counts reps, or seconds when unit is 'seconds'. */
+    repsMin: z.number().int().min(1).max(600),
+    repsMax: z.number().int().min(1).max(600),
+    unit: z.enum(['reps', 'seconds']).default('reps'),
+    /** 0 = no weight (body weight). */
+    targetWeight: z.number().min(0).max(2000),
+    restSeconds: z.number().int().min(0).max(900),
+    /** Alternate with the next exercise; rest only after the last one of the group. */
+    supersetWithNext: z.boolean().default(false),
+    notes: z.string().max(500).default(''),
+  })
+  .refine((e) => e.repsMax >= e.repsMin, { message: 'repsMax must be at least repsMin', path: ['repsMax'] });
 const daySchema = z.object({
   id: z.number().int().positive().optional(),
   name: z.string().trim().min(1).max(60),
@@ -76,9 +84,12 @@ export function loadRoutine(db: DB, id: number, userId: number) {
         name: e.name,
         machine: e.machine,
         sets: e.sets,
-        targetReps: e.target_reps,
+        repsMin: e.reps_min,
+        repsMax: e.reps_max,
+        unit: e.unit,
         targetWeight: e.target_weight,
         restSeconds: e.rest_seconds,
+        supersetWithNext: e.superset_with_next === 1,
         notes: e.notes,
       })),
     })),
@@ -112,18 +123,34 @@ function saveTree(db: DB, routineId: number, days: RoutineInput['days']) {
     );
     const keptEx = new Set<number>();
     day.exercises.forEach((e, eIdx) => {
-      const vals = [e.name, e.machine, e.sets, e.targetReps, e.targetWeight, e.restSeconds, e.notes, eIdx];
+      // The last exercise of a day cannot be "superset with next".
+      const superset = e.supersetWithNext && eIdx < day.exercises.length - 1 ? 1 : 0;
+      const vals = [
+        e.name,
+        e.machine,
+        e.sets,
+        e.repsMin,
+        e.repsMax,
+        e.unit,
+        e.targetWeight,
+        e.restSeconds,
+        superset,
+        e.notes,
+        eIdx,
+      ];
       if (e.id && existingEx.has(e.id)) {
         db.prepare(
-          `UPDATE day_exercises SET name=?, machine=?, sets=?, target_reps=?, target_weight=?, rest_seconds=?, notes=?, position=?
+          `UPDATE day_exercises SET name=?, machine=?, sets=?, reps_min=?, reps_max=?, unit=?, target_weight=?,
+             rest_seconds=?, superset_with_next=?, notes=?, position=?
            WHERE id = ?`,
         ).run(...vals, e.id);
         keptEx.add(e.id);
       } else {
         const id = db
           .prepare(
-            `INSERT INTO day_exercises (name, machine, sets, target_reps, target_weight, rest_seconds, notes, position, day_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO day_exercises (name, machine, sets, reps_min, reps_max, unit, target_weight, rest_seconds,
+               superset_with_next, notes, position, day_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(...vals, dayId).lastInsertRowid;
         keptEx.add(Number(id));

@@ -1,4 +1,4 @@
-import { errorText, getLang, locale, type Lang } from './i18n';
+import { errorText, getLang, locale, t, type Lang } from './i18n';
 
 // ---- Types (mirror the API) ----
 export interface User {
@@ -9,14 +9,23 @@ export interface User {
   language: Lang | null;
 }
 
+/** What a set counts: repetitions, or seconds held (plank). */
+export type Unit = 'reps' | 'seconds';
+
 export interface Exercise {
   id?: number;
   name: string;
   machine: string;
   sets: number;
-  targetReps: number;
+  /** Target per set; a fixed target is repsMin = repsMax. Seconds when unit is 'seconds'. */
+  repsMin: number;
+  repsMax: number;
+  unit: Unit;
+  /** 0 = no weight. */
   targetWeight: number;
   restSeconds: number;
+  /** Done back to back with the next exercise; rest comes after the last one of the group. */
+  supersetWithNext: boolean;
   notes: string;
 }
 export interface Day {
@@ -51,9 +60,13 @@ export interface SessionExercise {
   name: string;
   machine: string;
   targetSets: number;
-  targetReps: number;
+  repsMin: number;
+  repsMax: number;
+  unit: Unit;
   targetWeight: number;
   restSeconds: number;
+  supersetWithNext: boolean;
+  notes: string;
   previous: { reps: number; weight: number }[];
   sets: SetLog[];
 }
@@ -116,12 +129,15 @@ export interface ExerciseSummary {
   name: string;
   sessions: number;
   bestWeight: number;
+  bestReps: number;
+  unit: Unit;
   lastAt: string;
 }
 export interface ProgressPoint {
   sessionId: number;
   date: string;
   dayName: string;
+  unit: Unit;
   sets: { reps: number; weight: number }[];
   topWeight: number;
   topReps: number;
@@ -244,3 +260,29 @@ export const fmtDate = (
 export const fmtNum = (n: number, maxDecimals = 1) =>
   n.toLocaleString(locale(), { maximumFractionDigits: maxDecimals });
 export const fmtKg = (n: number) => `${fmtNum(n)} kg`;
+
+/** "8", "8–12", "20–30 s". */
+export const fmtGoal = (e: { repsMin: number; repsMax: number; unit: Unit }) => {
+  const range = e.repsMin === e.repsMax ? fmtNum(e.repsMin) : `${fmtNum(e.repsMin)}–${fmtNum(e.repsMax)}`;
+  return e.unit === 'seconds' ? `${range} s` : range;
+};
+
+/** A planned exercise: "4 × 5–7 · 90 kg", "3 × 8–12", "2 × 20–30 s". Weight 0 means no weight. */
+export const fmtPlan = (e: { repsMin: number; repsMax: number; unit: Unit; targetWeight: number }, sets: number) =>
+  [`${sets} × ${fmtGoal(e)}`, e.targetWeight ? fmtKg(e.targetWeight) : null].filter(Boolean).join(' · ');
+
+/** A done set: "8 × 60 kg", "12 reps", "30 s", "30 s × 10 kg". */
+export const fmtSet = (reps: number, weight: number, unit: Unit = 'reps') => {
+  if (unit === 'seconds') return weight ? `${fmtNum(reps)} s × ${fmtKg(weight)}` : `${fmtNum(reps)} s`;
+  return weight ? `${fmtNum(reps)} × ${fmtKg(weight)}` : t('common.reps', reps);
+};
+
+/** The exercises done back to back with `ex` (a superset), in order; just [ex] when it is not in one. */
+export function supersetOf<T extends { supersetWithNext: boolean }>(list: T[], ex: T): T[] {
+  let start = list.indexOf(ex);
+  let end = start;
+  if (start < 0) return [ex];
+  while (start > 0 && list[start - 1].supersetWithNext) start--;
+  while (end < list.length - 1 && list[end].supersetWithNext) end++;
+  return list.slice(start, end + 1);
+}

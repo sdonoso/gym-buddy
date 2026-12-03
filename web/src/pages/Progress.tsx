@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, fmtDate, fmtKg, fmtNum, type ExerciseSummary, type ProgressPoint } from '../api';
+import { api, fmtDate, fmtKg, fmtNum, fmtSet, type ExerciseSummary, type ProgressPoint } from '../api';
 import { useT } from '../i18n';
 import LineChart from '../components/LineChart';
 import { BackButton, Chev, ErrorNote, Loading } from '../components/ui';
@@ -28,7 +28,7 @@ export function ExerciseList() {
             </div>
           </div>
           <span className="small strong" style={{ whiteSpace: 'nowrap' }}>
-            {t('progress.best', fmtKg(e.bestWeight))}
+            {t('progress.best', e.bestWeight > 0 ? fmtKg(e.bestWeight) : fmtSet(e.bestReps, 0, e.unit))}
           </span>
           <Chev />
         </Link>
@@ -81,6 +81,8 @@ function ProgressBody({
   onOpen: (sessionId: number) => void;
 }) {
   const { t } = useT();
+  // Body weight and timed exercises: progress is in reps or seconds, not kg.
+  if (!data.some((p) => p.topWeight > 0)) return <CountCharts data={data} shortDate={shortDate} onOpen={onOpen} />;
   const best = data.reduce((a, p) => (p.topWeight > a.topWeight ? p : a), data[0]);
   const best1rm = Math.max(...data.map((p) => p.est1RM));
   const change = data.at(-1)!.topWeight - data[0].topWeight;
@@ -151,6 +153,75 @@ function ProgressBody({
               <td style={{ whiteSpace: 'nowrap' }}>{shortDate(p.date)}</td>
               <td className="small">{p.sets.map((s) => `${s.reps}×${fmtNum(s.weight)}`).join(', ')}</td>
               <td className="faint">{Math.round(p.est1RM)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function CountCharts({
+  data,
+  shortDate,
+  onOpen,
+}: {
+  data: ProgressPoint[];
+  shortDate: (iso: string) => string;
+  onOpen: (sessionId: number) => void;
+}) {
+  const { t } = useT();
+  const unit = data.at(-1)!.unit;
+  const fmt = (v: number) => fmtSet(v, 0, unit);
+  const best = Math.max(...data.map((p) => p.topReps));
+  const change = data.at(-1)!.topReps - data[0].topReps;
+  return (
+    <>
+      <div className="stat-grid">
+        <div className="stat">
+          <strong>{fmt(best)}</strong>
+          <span>{t('progress.bestOne')}</span>
+        </div>
+        <div className="stat">
+          <strong>
+            {change > 0 ? '+' : ''}
+            {fmt(change)}
+          </strong>
+          <span>{t('progress.sinceFirst')}</span>
+        </div>
+        <div className="stat">
+          <strong>{data.length}</strong>
+          <span>{t('stats.workouts')}</span>
+        </div>
+      </div>
+
+      <div className="card">
+        <LineChart
+          title={t('progress.topCount')}
+          latest={t('progress.latest')}
+          format={fmt}
+          dateLabel={shortDate}
+          points={data.map((p) => ({
+            date: p.date,
+            value: p.topReps,
+            detail: `${t('common.sets', p.sets.length)} · ${p.dayName}`,
+          }))}
+        />
+      </div>
+
+      <h2 className="section-title">{t('progress.all')}</h2>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>{t('progress.colDate')}</th>
+            <th>{t('stats.sets')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...data].reverse().map((p) => (
+            <tr key={p.sessionId} onClick={() => onOpen(p.sessionId)} className="clickable">
+              <td style={{ whiteSpace: 'nowrap' }}>{shortDate(p.date)}</td>
+              <td className="small">{p.sets.map((s) => fmtSet(s.reps, s.weight, unit)).join(', ')}</td>
             </tr>
           ))}
         </tbody>

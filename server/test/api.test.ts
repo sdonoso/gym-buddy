@@ -29,8 +29,16 @@ const legDay = {
     {
       name: 'Day 1 – Legs',
       exercises: [
-        { name: 'Squat', machine: 'Rack 2', sets: 2, targetReps: 8, targetWeight: 60, restSeconds: 90 },
-        { name: 'Leg press', machine: 'Leg press #1', sets: 3, targetReps: 12, targetWeight: 120, restSeconds: 60 },
+        { name: 'Squat', machine: 'Rack 2', sets: 2, repsMin: 8, repsMax: 8, targetWeight: 60, restSeconds: 90 },
+        {
+          name: 'Leg press',
+          machine: 'Leg press #1',
+          sets: 3,
+          repsMin: 12,
+          repsMax: 12,
+          targetWeight: 120,
+          restSeconds: 60,
+        },
       ],
     },
     { name: 'Day 2 – Full body', exercises: [] },
@@ -298,5 +306,79 @@ describe('workout notes', () => {
     expect(res.status).toBe(200);
     expect(res.body.notes).toBe('Felt strong');
     expect((await ana.as('patch', `/api/sessions/${s.id}`, { addRestSeconds: 15 })).body.code).toBe('workout_finished');
+  });
+});
+
+describe('rep ranges, timed exercises and supersets', () => {
+  const upper = {
+    name: 'Upper',
+    days: [
+      {
+        name: 'Day A',
+        exercises: [
+          {
+            name: 'Incline press',
+            sets: 2,
+            repsMin: 8,
+            repsMax: 12,
+            targetWeight: 18,
+            restSeconds: 0,
+            supersetWithNext: true,
+          },
+          { name: 'Pulldown', sets: 2, repsMin: 8, repsMax: 12, targetWeight: 55, restSeconds: 120 },
+          {
+            name: 'Plank',
+            sets: 1,
+            repsMin: 20,
+            repsMax: 30,
+            unit: 'seconds',
+            targetWeight: 0,
+            restSeconds: 60,
+            supersetWithNext: true,
+          },
+        ],
+      },
+    ],
+  };
+
+  it('stores ranges and units, and refuses a max below the min', async () => {
+    const ana = await user('ana');
+    const r = (await ana.as('post', '/api/routines', upper)).body;
+    const [press, , plank] = r.days[0].exercises;
+    expect(press).toMatchObject({ repsMin: 8, repsMax: 12, unit: 'reps', supersetWithNext: true });
+    // The last exercise of a day cannot link to a next one.
+    expect(plank).toMatchObject({ unit: 'seconds', supersetWithNext: false });
+    const bad = structuredClone(upper);
+    bad.days[0].exercises[0].repsMax = 5;
+    expect((await ana.as('post', '/api/routines', bad)).body.code).toBe('invalid_input');
+  });
+
+  it('alternates superset exercises and rests only after each round', async () => {
+    const ana = await user('ana');
+    const r = (await ana.as('post', '/api/routines', upper)).body;
+    let s = (await ana.as('post', '/api/sessions', { routineId: r.id, dayId: r.days[0].id })).body;
+    const [press, pull, plank] = s.exercises;
+    const log = async (ex: { id: number }, reps = 10) =>
+      (s = (await ana.as('post', `/api/sessions/${s.id}/sets`, { sessionExerciseId: ex.id, reps, weight: 20 })).body);
+
+    await log(press);
+    expect(s.currentExerciseId).toBe(pull.id);
+    expect(s.restEndsAt).toBeNull();
+
+    await log(pull);
+    expect(s.currentExerciseId).toBe(press.id); // round 2 starts at the first exercise
+    expect(Date.parse(s.restEndsAt) - Date.now()).toBeGreaterThan(110_000); // the pulldown's 120s
+
+    await log(press);
+    await log(pull);
+    expect(s.currentExerciseId).toBe(pull.id); // group done: stays, the app moves on
+    expect(s.restEndsAt).not.toBeNull();
+
+    await log(plank, 25);
+    const done = (await ana.as('post', `/api/sessions/${s.id}/finish`)).body;
+    expect(done.exercises[2]).toMatchObject({ unit: 'seconds', repsMin: 20, repsMax: 30 });
+    // Seconds held do not count as volume.
+    const history = (await ana.as('get', '/api/sessions')).body;
+    expect(history[0].volume).toBe(4 * 10 * 20);
   });
 });

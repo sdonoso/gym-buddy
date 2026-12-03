@@ -10,6 +10,9 @@ export type CrewRow = {
 
 export type MemberRow = { id: number; display_name: string; username: string };
 
+/** What a set counts: repetitions, or seconds held (plank). Set logs store the number in `reps` either way. */
+export type Unit = 'reps' | 'seconds';
+
 export type DayExerciseRow = {
   id: number;
   day_id: number;
@@ -17,9 +20,12 @@ export type DayExerciseRow = {
   name: string;
   machine: string;
   sets: number;
-  target_reps: number;
+  reps_min: number;
+  reps_max: number;
+  unit: Unit;
   target_weight: number;
   rest_seconds: number;
+  superset_with_next: 0 | 1;
   notes: string;
 };
 
@@ -30,9 +36,13 @@ export type SessionExerciseRow = {
   name: string;
   machine: string;
   target_sets: number;
-  target_reps: number;
+  reps_min: number;
+  reps_max: number;
+  unit: Unit;
   target_weight: number;
   rest_seconds: number;
+  superset_with_next: 0 | 1;
+  notes: string;
 };
 
 export type SessionRow = {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, fmtClock, fmtKg, type Crew, type Day, type Exercise, type Routine } from '../api';
+import { api, fmtClock, fmtPlan, type Crew, type Day, type Exercise, type Routine } from '../api';
 import { useT } from '../i18n';
 import Icon from '../components/Icon';
 import { BackButton, ErrorNote, Loading } from '../components/ui';
@@ -10,11 +10,28 @@ const blankExercise = (): Exercise => ({
   name: '',
   machine: '',
   sets: 3,
-  targetReps: 10,
+  repsMin: 8,
+  repsMax: 12,
+  unit: 'reps',
   targetWeight: 0,
   restSeconds: 90,
+  supersetWithNext: false,
   notes: '',
 });
+
+/** Ready to send: blank exercises dropped, a reversed range put the right way round. */
+const cleanDay = (d: Day): Day => {
+  const exercises = d.exercises.filter((e) => e.name.trim());
+  return {
+    ...d,
+    exercises: exercises.map((e, i) => ({
+      ...e,
+      repsMin: Math.min(e.repsMin, e.repsMax),
+      repsMax: Math.max(e.repsMin, e.repsMax),
+      supersetWithNext: e.supersetWithNext && i < exercises.length - 1,
+    })),
+  };
+};
 
 type Draft = Pick<Routine, 'name' | 'description' | 'crewId' | 'days'>;
 
@@ -77,7 +94,7 @@ export default function RoutineEditor() {
     try {
       const body = {
         ...draft!,
-        days: draft!.days.map((d) => ({ ...d, exercises: d.exercises.filter((e) => e.name.trim()) })),
+        days: draft!.days.map(cleanDay),
       };
       const saved = isNew ? await api.createRoutine(body) : await api.saveRoutine(Number(id), body);
       setRoutine(saved);
@@ -171,11 +188,11 @@ export default function RoutineEditor() {
               <p className="small muted">{t('home.noExercises')}</p>
             ) : (
               <div className="list">
-                {d.exercises.map((e) => (
+                {d.exercises.map((e, i) => (
                   <div key={e.id} className="list-row" style={{ borderColor: 'var(--chip-line)' }}>
                     <div className="grow">
                       <div className="strong">{e.name}</div>
-                      <div className="small muted">{exerciseLine(e, t)}</div>
+                      <div className="small muted">{exerciseLine(e, t, d.exercises[i + 1])}</div>
                       {e.notes && <div className="small faint">{e.notes}</div>}
                     </div>
                   </div>
@@ -368,7 +385,7 @@ export default function RoutineEditor() {
               <div className="row between">
                 <div className="grow">
                   <div className="strong">{ex.name || t('editor.untitled')}</div>
-                  <div className="small muted">{exerciseLine(ex, t)}</div>
+                  <div className="small muted">{exerciseLine(ex, t, day.exercises[ei + 1])}</div>
                 </div>
                 <Icon name="pencil" size={18} />
               </div>
@@ -394,13 +411,37 @@ export default function RoutineEditor() {
                 placeholder={t('editor.machinePlaceholder')}
               />
             </label>
+            <div className="row between">
+              <span className="small muted">{t('editor.counts')}</span>
+              <div className="segmented compact" role="radiogroup" aria-label={t('editor.counts')}>
+                {(['reps', 'seconds'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    role="radio"
+                    aria-checked={ex.unit === u}
+                    onClick={() => setEx({ unit: u })}
+                  >
+                    {u === 'reps' ? t('editor.countReps') : t('editor.countSeconds')}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid4">
               <MiniField label={t('editor.sets')} value={ex.sets} onChange={(v) => setEx({ sets: v })} min={1} />
               <MiniField
-                label={t('workout.reps')}
-                value={ex.targetReps}
-                onChange={(v) => setEx({ targetReps: v })}
+                label={t('editor.min')}
+                value={ex.repsMin}
+                onChange={(v) => setEx({ repsMin: v, repsMax: Math.max(v, ex.repsMax) })}
                 min={1}
+                step={ex.unit === 'seconds' ? 5 : 1}
+              />
+              <MiniField
+                label={t('editor.max')}
+                value={ex.repsMax}
+                onChange={(v) => setEx({ repsMax: v })}
+                min={1}
+                step={ex.unit === 'seconds' ? 5 : 1}
               />
               <MiniField
                 label={t('workout.kg')}
@@ -408,13 +449,37 @@ export default function RoutineEditor() {
                 onChange={(v) => setEx({ targetWeight: v })}
                 step={0.5}
               />
-              <MiniField
-                label={t('editor.restSeconds')}
-                value={ex.restSeconds}
-                onChange={(v) => setEx({ restSeconds: v })}
-                step={15}
-              />
             </div>
+            {ei < day.exercises.length - 1 && (
+              <div className="row between" style={{ gap: 12 }}>
+                <div className="grow">
+                  <div className="strong small">{t('editor.superset')}</div>
+                  {ex.supersetWithNext && (
+                    <div className="tiny muted">
+                      {t('editor.supersetHint', day.exercises[ei + 1].name || t('editor.untitled'))}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="switch"
+                  role="switch"
+                  aria-checked={ex.supersetWithNext}
+                  aria-label={t('editor.superset')}
+                  onClick={() => setEx({ supersetWithNext: !ex.supersetWithNext })}
+                />
+              </div>
+            )}
+            {!(ex.supersetWithNext && ei < day.exercises.length - 1) && (
+              <div className="grid4">
+                <MiniField
+                  label={t('editor.restSeconds')}
+                  value={ex.restSeconds}
+                  onChange={(v) => setEx({ restSeconds: v })}
+                  step={15}
+                />
+              </div>
+            )}
             <label className="field">
               {t('editor.notes')}
               <input
@@ -482,12 +547,13 @@ export default function RoutineEditor() {
   );
 }
 
-function exerciseLine(e: Exercise, t: ReturnType<typeof useT>['t']) {
+function exerciseLine(e: Exercise, t: ReturnType<typeof useT>['t'], next?: Exercise) {
   return [
     e.machine,
-    `${e.sets} × ${e.targetReps}`,
-    e.targetWeight ? fmtKg(e.targetWeight) : null,
-    t('workout.restShort', fmtClock(e.restSeconds)),
+    fmtPlan(e, e.sets),
+    e.supersetWithNext && next
+      ? t('editor.thenNext', next.name || t('editor.untitled'))
+      : t('workout.restShort', fmtClock(e.restSeconds)),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -505,6 +571,7 @@ function MiniField(props: {
       <input
         type="number"
         inputMode="decimal"
+        aria-label={props.label}
         value={Number.isNaN(props.value) ? '' : props.value}
         min={props.min ?? 0}
         step={props.step ?? 1}

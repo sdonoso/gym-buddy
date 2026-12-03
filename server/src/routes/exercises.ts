@@ -13,14 +13,33 @@ export function exerciseRoutes(db: DB) {
   r.get('/', (req, res) => {
     const rows = db
       .prepare(
-        `SELECT se.name AS name, COUNT(DISTINCT s.id) AS sessions, MAX(l.weight) AS best_weight, MAX(s.started_at) AS last_at
+        `SELECT se.name AS name, COUNT(DISTINCT s.id) AS sessions, MAX(l.weight) AS best_weight, MAX(l.reps) AS best_reps,
+           MAX(s.started_at) AS last_at,
+           (SELECT x.unit FROM session_exercises x JOIN workout_sessions xs ON xs.id = x.session_id
+            WHERE xs.user_id = s.user_id AND x.name = se.name COLLATE NOCASE ORDER BY xs.started_at DESC LIMIT 1) AS unit
          FROM set_logs l JOIN session_exercises se ON se.id = l.session_exercise_id
          JOIN workout_sessions s ON s.id = se.session_id
          WHERE s.user_id = ? AND s.finished_at IS NOT NULL
          GROUP BY se.name COLLATE NOCASE ORDER BY last_at DESC`,
       )
-      .all(req.user!.id) as { name: string; sessions: number; best_weight: number; last_at: string }[];
-    res.json(rows.map((x) => ({ name: x.name, sessions: x.sessions, bestWeight: x.best_weight, lastAt: x.last_at })));
+      .all(req.user!.id) as {
+      name: string;
+      sessions: number;
+      best_weight: number;
+      best_reps: number;
+      last_at: string;
+      unit: 'reps' | 'seconds';
+    }[];
+    res.json(
+      rows.map((x) => ({
+        name: x.name,
+        sessions: x.sessions,
+        bestWeight: x.best_weight,
+        bestReps: x.best_reps,
+        unit: x.unit,
+        lastAt: x.last_at,
+      })),
+    );
   });
 
   /** Per-workout progress for one exercise (oldest → newest). */
@@ -28,7 +47,7 @@ export function exerciseRoutes(db: DB) {
     const { name } = parse(z.object({ name: z.string().min(1).max(80) }), req.query);
     const rows = db
       .prepare(
-        `SELECT s.id AS session_id, s.started_at, s.day_name, l.reps, l.weight
+        `SELECT s.id AS session_id, s.started_at, s.day_name, se.unit, l.reps, l.weight
          FROM set_logs l JOIN session_exercises se ON se.id = l.session_exercise_id
          JOIN workout_sessions s ON s.id = se.session_id
          WHERE s.user_id = ? AND s.finished_at IS NOT NULL AND se.name = ? COLLATE NOCASE
@@ -38,13 +57,20 @@ export function exerciseRoutes(db: DB) {
       session_id: number;
       started_at: string;
       day_name: string;
+      unit: 'reps' | 'seconds';
       reps: number;
       weight: number;
     }[];
 
     const bySession = new Map<
       number,
-      { sessionId: number; date: string; dayName: string; sets: { reps: number; weight: number }[] }
+      {
+        sessionId: number;
+        date: string;
+        dayName: string;
+        unit: 'reps' | 'seconds';
+        sets: { reps: number; weight: number }[];
+      }
     >();
     for (const row of rows) {
       if (!bySession.has(row.session_id)) {
@@ -52,6 +78,7 @@ export function exerciseRoutes(db: DB) {
           sessionId: row.session_id,
           date: row.started_at,
           dayName: row.day_name,
+          unit: row.unit,
           sets: [],
         });
       }
@@ -66,8 +93,10 @@ export function exerciseRoutes(db: DB) {
           ...p,
           topWeight: top.weight,
           topReps: top.reps,
-          est1RM: Math.round(Math.max(...p.sets.map((s) => est1RM(s.weight, s.reps))) * 10) / 10,
-          volume: p.sets.reduce((a, s) => a + s.reps * s.weight, 0),
+          est1RM:
+            p.unit === 'reps' ? Math.round(Math.max(...p.sets.map((s) => est1RM(s.weight, s.reps))) * 10) / 10 : 0,
+          // Seconds held are not reps: no volume for timed exercises.
+          volume: p.unit === 'reps' ? p.sets.reduce((a, s) => a + s.reps * s.weight, 0) : 0,
           totalReps: p.sets.reduce((a, s) => a + s.reps, 0),
         };
       }),

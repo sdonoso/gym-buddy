@@ -114,6 +114,20 @@ const migrations: string[] = [
   /* 4 — app language per user ('en' | 'es'); NULL means "follow the phone" */ `
   ALTER TABLE users ADD COLUMN language TEXT;
   `,
+  /* 5 — rep ranges, timed exercises, supersets; workouts keep the routine's notes */ `
+  ALTER TABLE day_exercises RENAME COLUMN target_reps TO reps_min;
+  ALTER TABLE day_exercises ADD COLUMN reps_max INTEGER NOT NULL DEFAULT 0;
+  UPDATE day_exercises SET reps_max = reps_min;
+  ALTER TABLE day_exercises ADD COLUMN unit TEXT NOT NULL DEFAULT 'reps';
+  ALTER TABLE day_exercises ADD COLUMN superset_with_next INTEGER NOT NULL DEFAULT 0;
+
+  ALTER TABLE session_exercises RENAME COLUMN target_reps TO reps_min;
+  ALTER TABLE session_exercises ADD COLUMN reps_max INTEGER NOT NULL DEFAULT 0;
+  UPDATE session_exercises SET reps_max = reps_min;
+  ALTER TABLE session_exercises ADD COLUMN unit TEXT NOT NULL DEFAULT 'reps';
+  ALTER TABLE session_exercises ADD COLUMN superset_with_next INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE session_exercises ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(path = process.env.DB_PATH ?? './gym-buddy.db'): DB {

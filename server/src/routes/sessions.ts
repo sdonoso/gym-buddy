@@ -19,6 +19,42 @@ type SetRow = {
 
 const secondsBetween = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 1000));
 
+const INSERT_EXERCISE = `INSERT INTO session_exercises (session_id, position, name, machine, target_sets, reps_min, reps_max,
+    unit, target_weight, rest_seconds, superset_with_next, notes)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+/** The exercises done back to back with `exId`: the run of exercises linked by "superset with next". */
+export function supersetGroup<T extends { id: number; superset_with_next: 0 | 1 }>(ordered: T[], exId: number): T[] {
+  const i = ordered.findIndex((e) => e.id === exId);
+  if (i < 0) return [];
+  let start = i;
+  while (start > 0 && ordered[start - 1].superset_with_next) start--;
+  let end = i;
+  while (end < ordered.length - 1 && ordered[end].superset_with_next) end++;
+  return ordered.slice(start, end + 1);
+}
+
+/**
+ * After a set of `exId`: what comes next. Inside a superset you go straight to the next exercise
+ * of the group that still has sets; after the last one of a round you rest (with the rest of the
+ * group's last exercise) and start the next round from the first exercise that still has sets.
+ */
+function afterSet(db: DB, sessionId: number, exId: number) {
+  const ordered = db
+    .prepare(
+      `SELECT se.*, (SELECT COUNT(*) FROM set_logs l WHERE l.session_exercise_id = se.id) AS done
+       FROM session_exercises se WHERE se.session_id = ? ORDER BY se.position`,
+    )
+    .all(sessionId) as (SessionExerciseRow & { done: number })[];
+  const group = supersetGroup(ordered, exId);
+  const i = group.findIndex((e) => e.id === exId);
+  const left = (e: { done: number; target_sets: number }) => e.done < e.target_sets;
+  const nextInRound = group.slice(i + 1).find(left);
+  if (nextInRound) return { restSeconds: 0, currentId: nextInRound.id };
+  const restSeconds = group[group.length - 1].rest_seconds;
+  return { restSeconds, currentId: (group.find(left) ?? group[i]).id };
+}
+
 function sessionRow(db: DB, id: number, userId: number): SessionRow {
   const s = db.prepare('SELECT * FROM workout_sessions WHERE id = ? AND user_id = ?').get(id, userId) as
     SessionRow | undefined;
@@ -70,9 +106,13 @@ export function loadSession(db: DB, id: number, userId: number) {
       name: e.name,
       machine: e.machine,
       targetSets: e.target_sets,
-      targetReps: e.target_reps,
+      repsMin: e.reps_min,
+      repsMax: e.reps_max,
+      unit: e.unit,
       targetWeight: e.target_weight,
       restSeconds: e.rest_seconds,
+      supersetWithNext: e.superset_with_next === 1,
+      notes: e.notes,
       previous: previousSets(db, userId, e.name, s.started_at),
       sets: (setStmt.all(e.id) as SetRow[]).map((l) => ({
         id: l.id,
@@ -124,7 +164,7 @@ export function sessionRoutes(db: DB, events: Events) {
            (SELECT COUNT(*) FROM set_logs l JOIN session_exercises se ON se.id = l.session_exercise_id
               WHERE se.session_id = s.id) AS set_count,
            (SELECT COALESCE(SUM(l.reps * l.weight), 0) FROM set_logs l JOIN session_exercises se ON se.id = l.session_exercise_id
-              WHERE se.session_id = s.id) AS volume
+              WHERE se.session_id = s.id AND se.unit = 'reps') AS volume
          FROM workout_sessions s WHERE s.user_id = ? AND s.finished_at IS NOT NULL
          ORDER BY s.started_at DESC LIMIT ?`,
       )
@@ -190,11 +230,21 @@ export function sessionRoutes(db: DB, events: Events) {
       day.exercises.forEach((e, i) => {
         const exId = Number(
           db
-            .prepare(
-              `INSERT INTO session_exercises (session_id, position, name, machine, target_sets, target_reps, target_weight, rest_seconds)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            )
-            .run(id, i, e.name, e.machine, e.sets, e.targetReps, e.targetWeight, e.restSeconds).lastInsertRowid,
+            .prepare(INSERT_EXERCISE)
+            .run(
+              id,
+              i,
+              e.name,
+              e.machine,
+              e.sets,
+              e.repsMin,
+              e.repsMax,
+              e.unit,
+              e.targetWeight,
+              e.restSeconds,
+              e.supersetWithNext ? 1 : 0,
+              e.notes,
+            ).lastInsertRowid,
         );
         firstExId ??= exId;
       });
@@ -264,19 +314,20 @@ export function sessionRoutes(db: DB, events: Events) {
         const mine = myLastTop.get(me, e.name) as { weight: number } | undefined;
         const newId = Number(
           db
-            .prepare(
-              `INSERT INTO session_exercises (session_id, position, name, machine, target_sets, target_reps, target_weight, rest_seconds)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            )
+            .prepare(INSERT_EXERCISE)
             .run(
               id,
               e.position,
               e.name,
               e.machine,
               e.target_sets,
-              e.target_reps,
+              e.reps_min,
+              e.reps_max,
+              e.unit,
               mine?.weight ?? e.target_weight,
               e.rest_seconds,
+              e.superset_with_next,
+              e.notes,
             ).lastInsertRowid,
         );
         if (e.id === partner.current_exercise_id) currentId = newId; // start where my partner is
@@ -322,7 +373,7 @@ export function sessionRoutes(db: DB, events: Events) {
     res.json(loadSession(db, s.id, me));
   });
 
-  /** Mark a set as done → starts the rest timer. */
+  /** Mark a set as done → starts the rest timer (or moves on inside a superset). */
   r.post('/:id/sets', (req, res) => {
     const me = req.user!.id;
     const s = sessionRow(db, idParam(req.params.id), me);
@@ -330,7 +381,7 @@ export function sessionRoutes(db: DB, events: Events) {
     const body = parse(
       z.object({
         sessionExerciseId: z.number().int().positive(),
-        reps: z.number().int().min(0).max(500),
+        reps: z.number().int().min(0).max(600),
         weight: z.number().min(0).max(2000),
       }),
       req.body,
@@ -349,10 +400,11 @@ export function sessionRoutes(db: DB, events: Events) {
       db.prepare(
         'INSERT INTO set_logs (session_exercise_id, set_number, reps, weight, completed_at) VALUES (?, ?, ?, ?, ?)',
       ).run(ex.id, n + 1, body.reps, body.weight, now);
-      const restEnds = new Date(Date.parse(now) + ex.rest_seconds * 1000).toISOString();
+      const next = afterSet(db, s.id, ex.id);
+      const restEnds = new Date(Date.parse(now) + next.restSeconds * 1000).toISOString();
       db.prepare('UPDATE workout_sessions SET rest_ends_at = ?, current_exercise_id = ? WHERE id = ?').run(
-        ex.rest_seconds > 0 ? restEnds : null,
-        ex.id,
+        next.restSeconds > 0 ? restEnds : null,
+        next.currentId,
         s.id,
       );
     })();
@@ -424,7 +476,7 @@ export function setRoutes(db: DB, events: Events) {
     const row = owned(idParam(req.params.id), me);
     const body = parse(
       z.object({
-        reps: z.number().int().min(0).max(500).optional(),
+        reps: z.number().int().min(0).max(600).optional(),
         weight: z.number().min(0).max(2000).optional(),
         restSeconds: z.number().int().min(0).max(3600).optional(),
       }),

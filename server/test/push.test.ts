@@ -44,7 +44,7 @@ describe('rest-over push alerts', () => {
           {
             name: 'Legs',
             exercises: [
-              { name: 'Squat', machine: 'Rack 2', sets: 3, targetReps: 5, targetWeight: 100, restSeconds: 60 },
+              { name: 'Squat', machine: 'Rack 2', sets: 3, repsMin: 5, repsMax: 5, targetWeight: 100, restSeconds: 60 },
             ],
           },
         ],

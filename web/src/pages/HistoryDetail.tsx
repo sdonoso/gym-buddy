@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, fmtClock, fmtDate, fmtKg, fmtNum, type Session } from '../api';
+import { api, fmtClock, fmtDate, fmtNum, fmtPlan, type Session } from '../api';
 import { useT } from '../i18n';
 import Icon from '../components/Icon';
 import { BackButton, ErrorNote, Loading } from '../components/ui';
@@ -127,7 +127,7 @@ export default function HistoryDetail() {
                 {e.machine} ·{' '}
               </>
             )}
-            {t('history.target', e.targetSets, e.targetReps, fmtKg(e.targetWeight))}
+            {t('history.target', fmtPlan(e, e.targetSets))}
           </div>
           {e.sets.length === 0 ? (
             <p className="small faint">{t('history.skipped')}</p>
@@ -136,7 +136,7 @@ export default function HistoryDetail() {
               <thead>
                 <tr>
                   <th>{t('history.colSet')}</th>
-                  <th>{t('workout.reps')}</th>
+                  <th>{e.unit === 'seconds' ? t('workout.seconds') : t('workout.reps')}</th>
                   <th>{t('workout.kg')}</th>
                   <th>{t('history.colRest')}</th>
                   {editing && <th />}
@@ -150,7 +150,7 @@ export default function HistoryDetail() {
                       <>
                         <td>
                           <InlineNum
-                            label={t('workout.reps')}
+                            label={e.unit === 'seconds' ? t('workout.seconds') : t('workout.reps')}
                             value={x.reps}
                             onSave={(v) => apply(() => api.updateSet(x.id, { reps: v }))}
                           />
