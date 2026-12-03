@@ -35,16 +35,20 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   const user = token ? verifyToken(token) : null;
-  if (!user) return res.status(401).json({ error: 'Not authenticated' });
+  if (!user) return res.status(401).json({ error: 'Not authenticated', code: 'not_authenticated' });
   req.user = user;
   next();
 }
 
-/** Throwable HTTP error, handled by the app error middleware. */
+/**
+ * Throwable HTTP error, handled by the app error middleware.
+ * `code` is a stable key the app uses to show the message in the user's language.
+ */
 export class HttpError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code = 'error',
   ) {
     super(message);
   }

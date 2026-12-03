@@ -48,9 +48,9 @@ export function loadRoutine(db: DB, id: number, userId: number) {
        WHERE r.id = ?`,
     )
     .get(id) as RoutineRow | undefined;
-  if (!r) throw new HttpError(404, 'Routine not found');
+  if (!r) throw new HttpError(404, 'Routine not found', 'routine_not_found');
   const canView = r.owner_id === userId || (r.crew_id !== null && isCrewMember(db, r.crew_id, userId));
-  if (!canView) throw new HttpError(404, 'Routine not found');
+  if (!canView) throw new HttpError(404, 'Routine not found', 'routine_not_found');
 
   const days = db.prepare('SELECT * FROM routine_days WHERE routine_id = ? ORDER BY position').all(id) as {
     id: number;
@@ -135,7 +135,8 @@ function saveTree(db: DB, routineId: number, days: RoutineInput['days']) {
 }
 
 function assertCrewAllowed(db: DB, crewId: number | null, userId: number) {
-  if (crewId !== null && !isCrewMember(db, crewId, userId)) throw new HttpError(403, 'You are not in that crew');
+  if (crewId !== null && !isCrewMember(db, crewId, userId))
+    throw new HttpError(403, 'You are not in that crew', 'not_in_crew');
 }
 
 export function routineRoutes(db: DB) {
@@ -193,7 +194,8 @@ export function routineRoutes(db: DB) {
     const me = req.user!.id;
     const id = idParam(req.params.id);
     const current = loadRoutine(db, id, me);
-    if (!current.isOwner) throw new HttpError(403, 'Only the owner can edit this routine. Copy it instead.');
+    if (!current.isOwner)
+      throw new HttpError(403, 'Only the owner can edit this routine. Copy it instead.', 'routine_not_owner');
     const body = parse(routineSchema, req.body);
     assertCrewAllowed(db, body.crewId, me);
     db.transaction(() => {
@@ -212,7 +214,8 @@ export function routineRoutes(db: DB) {
   r.delete('/:id', (req, res) => {
     const me = req.user!.id;
     const id = idParam(req.params.id);
-    if (!loadRoutine(db, id, me).isOwner) throw new HttpError(403, 'Only the owner can delete this routine');
+    if (!loadRoutine(db, id, me).isOwner)
+      throw new HttpError(403, 'Only the owner can delete this routine', 'routine_not_owner');
     db.prepare('DELETE FROM routines WHERE id = ?').run(id);
     res.status(204).end();
   });

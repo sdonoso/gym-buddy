@@ -111,6 +111,9 @@ const migrations: string[] = [
   ALTER TABLE workout_sessions ADD COLUMN joined_from_session_id INTEGER REFERENCES workout_sessions(id) ON DELETE SET NULL;
   CREATE INDEX idx_sessions_joined ON workout_sessions(joined_from_session_id);
   `,
+  /* 4 — app language per user ('en' | 'es'); NULL means "follow the phone" */ `
+  ALTER TABLE users ADD COLUMN language TEXT;
+  `,
 ];
 
 export function openDb(path = process.env.DB_PATH ?? './gym-buddy.db'): DB {

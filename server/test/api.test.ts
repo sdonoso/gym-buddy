@@ -48,6 +48,24 @@ describe('auth', () => {
     );
     expect((await request(app).get('/api/routines')).status).toBe(401);
   });
+
+  it('returns a stable error code next to the message', async () => {
+    await user('ana');
+    const res = await request(app).post('/api/auth/register').send({ username: 'ana', password: 'secret123' });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'Username already taken', code: 'username_taken' });
+  });
+
+  it('stores the app language per user', async () => {
+    const ana = await user('ana');
+    expect((await ana.as('get', '/api/auth/me')).body.user.language).toBeNull();
+    const res = await ana.as('patch', '/api/auth/me', { language: 'es', displayName: 'Ana M' });
+    expect(res.body.user).toMatchObject({ language: 'es', displayName: 'Ana M' });
+    expect(res.body.token).toBeTruthy();
+    expect((await ana.as('get', '/api/auth/me')).body.user.language).toBe('es');
+    expect((await ana.as('patch', '/api/auth/me', { language: 'fr' })).body.code).toBe('invalid_input');
+    expect((await ana.as('patch', '/api/auth/me', { language: null })).body.user.language).toBeNull();
+  });
 });
 
 describe('routines', () => {
@@ -267,5 +285,18 @@ describe('train together (join a partner workout)', () => {
     expect(c.with.map((w: any) => w.displayName).sort()).toEqual(['ana', 'bob']);
     const aNow = (await ana.as('get', '/api/sessions/active')).body;
     expect(aNow.with.map((w: any) => w.displayName).sort()).toEqual(['bob', 'cam']);
+  });
+});
+
+describe('workout notes', () => {
+  it('can be written after the workout is finished', async () => {
+    const ana = await user('ana');
+    const r = (await ana.as('post', '/api/routines', legDay)).body;
+    const s = (await ana.as('post', '/api/sessions', { routineId: r.id, dayId: r.days[0].id })).body;
+    await ana.as('post', `/api/sessions/${s.id}/finish`);
+    const res = await ana.as('patch', `/api/sessions/${s.id}`, { notes: 'Felt strong' });
+    expect(res.status).toBe(200);
+    expect(res.body.notes).toBe('Felt strong');
+    expect((await ana.as('patch', `/api/sessions/${s.id}`, { addRestSeconds: 15 })).body.code).toBe('workout_finished');
   });
 });

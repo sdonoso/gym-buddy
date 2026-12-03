@@ -29,6 +29,23 @@ function loadVapidKeys(): { publicKey: string; privateKey: string } {
   return keys;
 }
 
+/** Notification text in the user's language (the app is English and Spanish). */
+const TEXT = {
+  en: {
+    title: 'Rest is over',
+    next: (what: string) => `Next: ${what}`,
+    set: (n: number, of: number) => `set ${n}/${of}`,
+    allDone: 'All sets done. Finish when ready.',
+  },
+  es: {
+    title: 'Se acabó el descanso',
+    next: (what: string) => `Sigue: ${what}`,
+    set: (n: number, of: number) => `serie ${n}/${of}`,
+    allDone: 'Todas las series listas. Termina cuando quieras.',
+  },
+};
+type Lang = keyof typeof TEXT;
+
 const subscriptionSchema = z.object({
   endpoint: z.string().url().max(1000),
   keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
@@ -74,7 +91,14 @@ export function createPush(db: DB, opts: { enabled?: boolean } = {}): PushServic
     );
   }
 
-  function nextUpLabel(sessionId: number, currentExerciseId: number | null) {
+  function langOf(userId: number): Lang {
+    const row = db.prepare('SELECT language FROM users WHERE id = ?').get(userId) as
+      { language: string | null } | undefined;
+    return row?.language === 'es' ? 'es' : 'en';
+  }
+
+  function nextUpLabel(sessionId: number, currentExerciseId: number | null, lang: Lang) {
+    const tx = TEXT[lang];
     const exs = db
       .prepare(
         `SELECT se.id, se.name, se.machine, se.target_sets,
@@ -83,9 +107,9 @@ export function createPush(db: DB, opts: { enabled?: boolean } = {}): PushServic
       )
       .all(sessionId) as { id: number; name: string; machine: string; target_sets: number; done: number }[];
     const cur = exs.find((e) => e.id === currentExerciseId);
-    if (cur && cur.done < cur.target_sets) return `${cur.name} · set ${cur.done + 1}/${cur.target_sets}`;
+    if (cur && cur.done < cur.target_sets) return `${cur.name} · ${tx.set(cur.done + 1, cur.target_sets)}`;
     const next = exs.find((e) => e.done < e.target_sets);
-    return next ? `${next.name}${next.machine ? ` · ${next.machine}` : ''}` : 'All sets done — finish when ready';
+    return next ? `${next.name}${next.machine ? ` · ${next.machine}` : ''}` : null;
   }
 
   function reschedule(userId: number) {
@@ -111,10 +135,12 @@ export function createPush(db: DB, opts: { enabled?: boolean } = {}): PushServic
             .prepare('SELECT rest_ends_at, current_exercise_id FROM workout_sessions WHERE id = ?')
             .get(s.id) as { rest_ends_at: string | null; current_exercise_id: number | null } | undefined;
           if (!now || now.rest_ends_at !== restEndsAt) return;
+          const tx = TEXT[langOf(userId)];
+          const next = nextUpLabel(s.id, now.current_exercise_id, langOf(userId));
           void send(userId, {
             type: 'rest-over',
-            title: 'Rest is over 💪',
-            body: `Next: ${nextUpLabel(s.id, now.current_exercise_id)}`,
+            title: tx.title,
+            body: next ? tx.next(next) : tx.allDone,
             tag: `rest-${s.id}`,
           });
         },

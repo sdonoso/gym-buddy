@@ -23,13 +23,13 @@ export function createApp(db: DB, events: Events = noopEvents, push: PushService
   app.use('/api/sets', requireAuth, setRoutes(db, events));
   app.use('/api/exercises', requireAuth, exerciseRoutes(db));
   app.use('/api/push', requireAuth, push.routes());
-  app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found', code: 'not_found' }));
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
-    if (err instanceof SyntaxError) return res.status(400).json({ error: 'Invalid JSON' });
+    if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, code: err.code });
+    if (err instanceof SyntaxError) return res.status(400).json({ error: 'Invalid JSON', code: 'invalid_input' });
     console.error(err);
-    res.status(500).json({ error: 'Something went wrong' });
+    res.status(500).json({ error: 'Something went wrong', code: 'server_error' });
   });
 
   return app;

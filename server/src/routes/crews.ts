@@ -27,7 +27,7 @@ function newCode(db: DB) {
 }
 
 function loadCrew(db: DB, crewId: number, userId: number) {
-  if (!isCrewMember(db, crewId, userId)) throw new HttpError(404, 'Crew not found');
+  if (!isCrewMember(db, crewId, userId)) throw new HttpError(404, 'Crew not found', 'crew_not_found');
   const crew = db.prepare('SELECT * FROM crews WHERE id = ?').get(crewId) as CrewRow;
   const members = db
     .prepare(
@@ -70,7 +70,7 @@ export function crewRoutes(db: DB, events: Events) {
     const me = req.user!.id;
     const { code } = parse(z.object({ code: z.string().trim().toUpperCase().length(6) }), req.body);
     const crew = db.prepare('SELECT id FROM crews WHERE invite_code = ?').get(code) as { id: number } | undefined;
-    if (!crew) throw new HttpError(404, 'No crew with that code');
+    if (!crew) throw new HttpError(404, 'No crew with that code', 'crew_code_unknown');
     db.prepare('INSERT OR IGNORE INTO crew_members (crew_id, user_id) VALUES (?, ?)').run(crew.id, me);
     events.membershipChanged(me, crew.id, true);
     res.json(loadCrew(db, crew.id, me));

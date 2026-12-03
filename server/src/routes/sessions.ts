@@ -22,7 +22,7 @@ const secondsBetween = (a: string, b: string) => Math.max(0, Math.round((Date.pa
 function sessionRow(db: DB, id: number, userId: number): SessionRow {
   const s = db.prepare('SELECT * FROM workout_sessions WHERE id = ? AND user_id = ?').get(id, userId) as
     SessionRow | undefined;
-  if (!s) throw new HttpError(404, 'Workout not found');
+  if (!s) throw new HttpError(404, 'Workout not found', 'workout_not_found');
   return s;
 }
 
@@ -101,7 +101,7 @@ function closeRest(db: DB, sessionId: number, at: string) {
 }
 
 function assertActive(s: SessionRow) {
-  if (s.finished_at) throw new HttpError(409, 'This workout is already finished');
+  if (s.finished_at) throw new HttpError(409, 'This workout is already finished', 'workout_finished');
 }
 
 export function sessionRoutes(db: DB, events: Events) {
@@ -167,10 +167,15 @@ export function sessionRoutes(db: DB, events: Events) {
       req.body,
     );
     const active = db.prepare('SELECT id FROM workout_sessions WHERE user_id = ? AND finished_at IS NULL').get(me);
-    if (active) throw new HttpError(409, 'You already have a workout in progress. Finish or discard it first.');
+    if (active)
+      throw new HttpError(
+        409,
+        'You already have a workout in progress. Finish or discard it first.',
+        'workout_in_progress',
+      );
     const routine = loadRoutine(db, routineId, me);
     const day = routine.days.find((d) => d.id === dayId);
-    if (!day) throw new HttpError(404, 'Day not found in routine');
+    if (!day) throw new HttpError(404, 'Day not found in routine', 'day_not_found');
 
     const id = db.transaction(() => {
       const id = Number(
@@ -212,9 +217,14 @@ export function sessionRoutes(db: DB, events: Events) {
                        WHERE a.user_id = s.user_id AND b.user_id = ?)`,
       )
       .get(sessionId, me, me) as SessionRow | undefined;
-    if (!partner) throw new HttpError(404, 'That workout is not active anymore');
+    if (!partner) throw new HttpError(404, 'That workout is not active anymore', 'partner_workout_ended');
     const active = db.prepare('SELECT id FROM workout_sessions WHERE user_id = ? AND finished_at IS NULL').get(me);
-    if (active) throw new HttpError(409, 'You already have a workout in progress. Finish or discard it first.');
+    if (active)
+      throw new HttpError(
+        409,
+        'You already have a workout in progress. Finish or discard it first.',
+        'workout_in_progress',
+      );
 
     // Keep the routine link only if I'm allowed to see that routine (it's shared with my crew).
     let routineId: number | null = null;
@@ -281,11 +291,10 @@ export function sessionRoutes(db: DB, events: Events) {
 
   r.get('/:id', (req, res) => res.json(loadSession(db, idParam(req.params.id), req.user!.id)));
 
-  /** Switch current exercise / adjust rest timer. */
+  /** Switch current exercise / adjust rest timer / write notes. */
   r.patch('/:id', (req, res) => {
     const me = req.user!.id;
     const s = sessionRow(db, idParam(req.params.id), me);
-    assertActive(s);
     const body = parse(
       z.object({
         currentExerciseId: z.number().int().positive().optional(),
@@ -294,11 +303,13 @@ export function sessionRoutes(db: DB, events: Events) {
       }),
       req.body,
     );
+    // Notes can still be written after the workout ends (on the summary screen).
+    if (body.currentExerciseId !== undefined || body.addRestSeconds !== undefined) assertActive(s);
     if (body.currentExerciseId !== undefined) {
       const ok = db
         .prepare('SELECT 1 FROM session_exercises WHERE id = ? AND session_id = ?')
         .get(body.currentExerciseId, s.id);
-      if (!ok) throw new HttpError(400, 'Exercise is not part of this workout');
+      if (!ok) throw new HttpError(400, 'Exercise is not part of this workout', 'exercise_not_in_workout');
       db.prepare('UPDATE workout_sessions SET current_exercise_id = ? WHERE id = ?').run(body.currentExerciseId, s.id);
     }
     if (body.addRestSeconds !== undefined && s.rest_ends_at) {
@@ -327,7 +338,7 @@ export function sessionRoutes(db: DB, events: Events) {
     const ex = db
       .prepare('SELECT * FROM session_exercises WHERE id = ? AND session_id = ?')
       .get(body.sessionExerciseId, s.id) as SessionExerciseRow | undefined;
-    if (!ex) throw new HttpError(400, 'Exercise is not part of this workout');
+    if (!ex) throw new HttpError(400, 'Exercise is not part of this workout', 'exercise_not_in_workout');
 
     const now = nowIso();
     db.transaction(() => {
@@ -404,7 +415,7 @@ export function setRoutes(db: DB, events: Events) {
          JOIN workout_sessions s ON s.id = se.session_id WHERE l.id = ? AND s.user_id = ?`,
       )
       .get(id, userId) as { id: number; ex_id: number; session_id: number } | undefined;
-    if (!row) throw new HttpError(404, 'Set not found');
+    if (!row) throw new HttpError(404, 'Set not found', 'set_not_found');
     return row;
   };
 

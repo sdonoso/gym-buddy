@@ -61,7 +61,15 @@ describe('rest-over push alerts', () => {
     expect(sent).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(sent).toHaveLength(1);
-    expect(sent[0].payload).toMatchObject({ type: 'rest-over', body: 'Next: Squat · set 2/3' });
+    expect(sent[0].payload).toMatchObject({ type: 'rest-over', title: 'Rest is over', body: 'Next: Squat · set 2/3' });
+  });
+
+  it("writes the alert in the user's language", async () => {
+    const { as, s } = await setup();
+    await as('patch', '/api/auth/me', { language: 'es' });
+    await as('post', `/api/sessions/${s.id}/sets`, { sessionExerciseId: s.exercises[0].id, reps: 5, weight: 100 });
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(sent[0].payload).toMatchObject({ title: 'Se acabó el descanso', body: 'Sigue: Squat · serie 2/3' });
   });
 
   it('follows +15s and cancels when rest is skipped', async () => {
