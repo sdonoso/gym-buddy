@@ -26,9 +26,9 @@ Formatter first, so the redesign diff contains only design changes.
 
 | ID   | Task                                    | Done when                                                                  | Status |
 | ---- | --------------------------------------- | -------------------------------------------------------------------------- | ------ |
-| P0.1 | Prettier and `.editorconfig`            | `npm run format:check` passes; whole repo formatted in one separate commit | ⬜     |
-| P0.2 | ESLint (typescript-eslint, react-hooks) | `npm run lint` passes                                                      | ⬜     |
-| P0.3 | GitHub Actions CI                       | Every push or PR runs typecheck, lint, test and build                      | ⬜     |
+| P0.1 | Prettier and `.editorconfig`            | `npm run format:check` passes; whole repo formatted in one separate commit | ✅     |
+| P0.2 | ESLint (typescript-eslint, react-hooks) | `npm run lint` passes                                                      | ✅     |
+| P0.3 | GitHub Actions CI                       | Every push or PR runs typecheck, lint, test and build                      | ✅     |
 
 ## Phase 1: Design (direction A)
 
