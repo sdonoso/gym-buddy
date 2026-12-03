@@ -5,21 +5,8 @@ import { HttpError } from '../auth.js';
 import { idParam, nowIso, parse, type Events } from '../util.js';
 import { loadRoutine } from './routines.js';
 import { trainingBuddies } from '../presence.js';
+import type { SessionExerciseRow, SessionRow } from '../rows.js';
 
-type SessionRow = {
-  id: number;
-  user_id: number;
-  routine_id: number | null;
-  day_id: number | null;
-  routine_name: string;
-  day_name: string;
-  started_at: string;
-  finished_at: string | null;
-  current_exercise_id: number | null;
-  rest_ends_at: string | null;
-  notes: string;
-  joined_from_session_id: number | null;
-};
 type SetRow = {
   id: number;
   session_exercise_id: number;
@@ -62,7 +49,7 @@ export function loadSession(db: DB, id: number, userId: number) {
   const s = sessionRow(db, id, userId);
   const exercises = db
     .prepare('SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position')
-    .all(id) as any[];
+    .all(id) as SessionExerciseRow[];
   const setStmt = db.prepare('SELECT * FROM set_logs WHERE session_exercise_id = ? ORDER BY set_number');
   return {
     id: s.id,
@@ -141,7 +128,16 @@ export function sessionRoutes(db: DB, events: Events) {
          FROM workout_sessions s WHERE s.user_id = ? AND s.finished_at IS NOT NULL
          ORDER BY s.started_at DESC LIMIT ?`,
       )
-      .all(req.user!.id, limit) as any[];
+      .all(req.user!.id, limit) as {
+      id: number;
+      routine_name: string;
+      day_name: string;
+      started_at: string;
+      finished_at: string;
+      exercise_count: number;
+      set_count: number;
+      volume: number;
+    }[];
     res.json(
       rows.map((x) => ({
         id: x.id,
@@ -251,7 +247,7 @@ export function sessionRoutes(db: DB, events: Events) {
       );
       const exs = db
         .prepare('SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position')
-        .all(partner.id) as any[];
+        .all(partner.id) as SessionExerciseRow[];
       let currentId: number | null = null;
       for (const e of exs) {
         // Same exercises and machines as my partner, but MY weights when I've done it before.
@@ -330,7 +326,7 @@ export function sessionRoutes(db: DB, events: Events) {
     );
     const ex = db
       .prepare('SELECT * FROM session_exercises WHERE id = ? AND session_id = ?')
-      .get(body.sessionExerciseId, s.id) as any;
+      .get(body.sessionExerciseId, s.id) as SessionExerciseRow | undefined;
     if (!ex) throw new HttpError(400, 'Exercise is not part of this workout');
 
     const now = nowIso();

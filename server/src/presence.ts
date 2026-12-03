@@ -1,4 +1,5 @@
 import type { DB } from './db.js';
+import type { SessionRow } from './rows.js';
 
 export interface Presence {
   userId: number;
@@ -44,7 +45,7 @@ export function presenceForUser(db: DB, userId: number): Presence | null {
       `SELECT s.*, u.display_name FROM workout_sessions s JOIN users u ON u.id = s.user_id
        WHERE s.user_id = ? AND s.finished_at IS NULL ORDER BY s.id DESC LIMIT 1`,
     )
-    .get(userId) as any;
+    .get(userId) as (SessionRow & { display_name: string }) | undefined;
   if (!s) return null;
 
   const exercises = db

@@ -4,6 +4,7 @@
  */
 import bcrypt from 'bcryptjs';
 import { openDb } from './db.js';
+import type { DayExerciseRow } from './rows.js';
 
 const db = openDb();
 const hash = bcrypt.hashSync('demo123', 10);
@@ -76,7 +77,9 @@ if (!db.prepare('SELECT 1 FROM workout_sessions WHERE user_id = ? AND finished_a
   const day = db
     .prepare('SELECT id, name FROM routine_days WHERE routine_id = ? ORDER BY position LIMIT 1')
     .get(routine.id) as { id: number; name: string };
-  const exercises = db.prepare('SELECT * FROM day_exercises WHERE day_id = ? ORDER BY position').all(day.id) as any[];
+  const exercises = db
+    .prepare('SELECT * FROM day_exercises WHERE day_id = ? ORDER BY position')
+    .all(day.id) as DayExerciseRow[];
   const bumps = [0, 2.5, 2.5, 5, 7.5, 10]; // progressive overload, with a plateau week
   db.transaction(() => {
     bumps.forEach((bump, week) => {

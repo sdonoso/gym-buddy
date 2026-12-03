@@ -4,6 +4,7 @@ import type { DB } from '../db.js';
 import { HttpError } from '../auth.js';
 import { idParam, nowIso, parse } from '../util.js';
 import { isCrewMember } from './crews.js';
+import type { DayExerciseRow } from '../rows.js';
 
 const exerciseSchema = z.object({
   id: z.number().int().positive().optional(),
@@ -70,7 +71,7 @@ export function loadRoutine(db: DB, id: number, userId: number) {
     days: days.map((d) => ({
       id: d.id,
       name: d.name,
-      exercises: (exStmt.all(d.id) as any[]).map((e) => ({
+      exercises: (exStmt.all(d.id) as DayExerciseRow[]).map((e) => ({
         id: e.id,
         name: e.name,
         machine: e.machine,
@@ -153,7 +154,7 @@ export function routineRoutes(db: DB) {
             OR r.crew_id IN (SELECT crew_id FROM crew_members WHERE user_id = ?)
          ORDER BY r.updated_at DESC`,
       )
-      .all(me, me) as any[];
+      .all(me, me) as (Omit<RoutineRow, 'description'> & { description: string; day_count: number })[];
     res.json(
       rows.map((x) => ({
         id: x.id,

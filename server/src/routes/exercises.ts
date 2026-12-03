@@ -19,7 +19,7 @@ export function exerciseRoutes(db: DB) {
          WHERE s.user_id = ? AND s.finished_at IS NOT NULL
          GROUP BY se.name COLLATE NOCASE ORDER BY last_at DESC`,
       )
-      .all(req.user!.id) as any[];
+      .all(req.user!.id) as { name: string; sessions: number; best_weight: number; last_at: string }[];
     res.json(rows.map((x) => ({ name: x.name, sessions: x.sessions, bestWeight: x.best_weight, lastAt: x.last_at })));
   });
 

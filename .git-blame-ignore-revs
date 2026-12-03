@@ -1,0 +1,2 @@
+# Bulk formatting commits (git blame skips them: git config blame.ignoreRevsFile .git-blame-ignore-revs)
+730ad4d49c607dcaac41d630f465526873005abd

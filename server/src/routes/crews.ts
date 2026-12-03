@@ -5,6 +5,7 @@ import type { DB } from '../db.js';
 import { HttpError } from '../auth.js';
 import { idParam, parse, type Events } from '../util.js';
 import { presenceForUser } from '../presence.js';
+import type { CrewRow, MemberRow } from '../rows.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I confusion
 
@@ -27,13 +28,13 @@ function newCode(db: DB) {
 
 function loadCrew(db: DB, crewId: number, userId: number) {
   if (!isCrewMember(db, crewId, userId)) throw new HttpError(404, 'Crew not found');
-  const crew = db.prepare('SELECT * FROM crews WHERE id = ?').get(crewId) as any;
+  const crew = db.prepare('SELECT * FROM crews WHERE id = ?').get(crewId) as CrewRow;
   const members = db
     .prepare(
       `SELECT u.id, u.display_name, u.username FROM crew_members m JOIN users u ON u.id = m.user_id
        WHERE m.crew_id = ? ORDER BY m.joined_at`,
     )
-    .all(crewId) as any[];
+    .all(crewId) as MemberRow[];
   return {
     id: crew.id,
     name: crew.name,
