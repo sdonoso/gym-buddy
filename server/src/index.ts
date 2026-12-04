@@ -37,6 +37,8 @@ const app = createApp(
   push,
   // Import from text is on only when an Anthropic API key is configured.
   process.env.ANTHROPIC_API_KEY ? claudeReader() : null,
+  // Invite-only unless SIGNUP=open: new accounts need a crew's invite code (the first account does not).
+  { inviteOnly: process.env.SIGNUP !== 'open' },
 );
 
 // In production, serve the built web app from the same origin.

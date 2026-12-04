@@ -4,6 +4,7 @@
 
 | Topic            | Decision                                                                                                                                                             |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Users            | **Invite-only, at most about 10 people**: a crew invite code is needed to sign up                                                                                    |
 | Backend          | **Express** stays (Hono considered, not now)                                                                                                                         |
 | Hosting          | **Fly.io**: one always-on machine and a 1 GB volume for SQLite. Railway, a GCP VM, Cloud Run with Cloud SQL kept for later                                           |
 | Order            | **Design first**, then harden, then deploy                                                                                                                           |
@@ -75,20 +76,20 @@ Rule: a field gets its own place only if the app does something with it; everyth
 
 ## Phase 2: Pre-deploy hardening
 
-| ID  | Task              | Done when                                                                                | Status |
-| --- | ----------------- | ---------------------------------------------------------------------------------------- | ------ |
-| H1  | Lock down CORS    | API and Socket.IO accept only the app's origin in production (today `*`)                 | ⬜     |
-| H2  | Security headers  | `helmet` with a CSP that still allows the service worker, push and self-hosted fonts     | ⬜     |
-| H3  | Rate limiting     | Login and register return 429 after too many attempts; real client IP behind Fly's proxy | ⬜     |
-| H4  | Password rules    | Minimum length on server and web                                                         | ⬜     |
-| H5  | Token lifetime    | 30-day JWT reviewed; logout clears it                                                    | ⬜     |
-| H6  | Graceful shutdown | SIGTERM closes HTTP, sockets and SQLite cleanly                                          | ⬜     |
-| H7  | Backups           | Fly volume snapshots, plus Litestream to object storage                                  | ⬜     |
-| H8  | Restore drill     | A backup restored into a fresh volume works                                              | ⬜     |
-| H9  | Sign-up policy    | Open or invite-only (see open questions)                                                 | ❓     |
-| H10 | Delete my account | User can delete their account and data                                                   | ⬜     |
-| H11 | Privacy page      | What we store, why, how to delete                                                        | ⬜     |
-| H12 | Smoke test        | One end-to-end browser test: register, start workout, log set, rest, finish              | ⬜     |
+| ID  | Task              | Done when                                                                                                                   | Status |
+| --- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- | ------ |
+| H1  | Lock down CORS    | API and Socket.IO accept only the app's origin in production (today `*`)                                                    | ⬜     |
+| H2  | Security headers  | `helmet` with a CSP that still allows the service worker, push and self-hosted fonts                                        | ⬜     |
+| H3  | Rate limiting     | Login and register return 429 after too many attempts; real client IP behind Fly's proxy                                    | ⬜     |
+| H4  | Password rules    | Minimum length on server and web                                                                                            | ⬜     |
+| H5  | Token lifetime    | 30-day JWT reviewed; logout clears it                                                                                       | ⬜     |
+| H6  | Graceful shutdown | SIGTERM closes HTTP, sockets and SQLite cleanly                                                                             | ⬜     |
+| H7  | Backups           | Fly volume snapshots, plus Litestream to object storage                                                                     | ⬜     |
+| H8  | Restore drill     | A backup restored into a fresh volume works                                                                                 | ⬜     |
+| H9  | Sign-up policy    | Invite-only: sign-up needs a crew invite code (first account excepted); invite links prefill it; `SIGNUP=open` turns it off | ✅     |
+| H10 | Delete my account | User can delete their account and data                                                                                      | ⬜     |
+| H11 | Privacy page      | What we store, why, how to delete                                                                                           | ⬜     |
+| H12 | Smoke test        | One end-to-end browser test: register, start workout, log set, rest, finish                                                 | ⬜     |
 
 ## Phase 3: Deploy to Fly
 
@@ -142,9 +143,8 @@ Notes: the Free Exercise DB dataset is English only, and its photos are real pho
 
 ## Open questions
 
-1. **Sign-up**: open to anyone, or invite-only (crew code) for the first weeks?
-2. **Domain**: use the free `*.fly.dev` address first, or buy a domain?
-3. **Import model**: keep Claude Opus 5.5 for imports, or a cheaper model once tried on real routines?
+1. **Domain**: use the free `*.fly.dev` address first, or buy a domain?
+2. **Import model**: keep Claude Opus 5.5 for imports, or a cheaper model once tried on real routines?
 
 ## Running costs (estimates, verify before paying)
 

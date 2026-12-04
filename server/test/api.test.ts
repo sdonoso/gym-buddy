@@ -382,3 +382,30 @@ describe('rep ranges, timed exercises and supersets', () => {
     expect(history[0].volume).toBe(4 * 10 * 20);
   });
 });
+
+describe('invite-only sign-up', () => {
+  it('needs a crew code after the first account and joins that crew', async () => {
+    const app = createApp(openDb(':memory:'), undefined, undefined, null, { inviteOnly: true });
+    const reg = (body: object) =>
+      request(app)
+        .post('/api/auth/register')
+        .send({ password: 'secret123', ...body });
+
+    const owner = await reg({ username: 'owner' }); // first account: no code needed
+    expect(owner.status).toBe(201);
+    const crew = (
+      await request(app)
+        .post('/api/crews')
+        .set('Authorization', `Bearer ${owner.body.token}`)
+        .send({ name: 'Morning lifters' })
+    ).body;
+
+    expect((await reg({ username: 'bob' })).body.code).toBe('invite_required');
+    expect((await reg({ username: 'bob', inviteCode: 'NOPE00' })).body.code).toBe('invite_invalid');
+
+    const bob = await reg({ username: 'bob', inviteCode: crew.inviteCode.toLowerCase() });
+    expect(bob.status).toBe(201);
+    const crews = await request(app).get('/api/crews').set('Authorization', `Bearer ${bob.body.token}`);
+    expect(crews.body[0].name).toBe('Morning lifters');
+  });
+});

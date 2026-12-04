@@ -74,7 +74,7 @@ function CrewSection({ crew: c, onLeft }: { crew: Crew; onLeft: () => void }) {
   async function share() {
     const text = t('crew.shareText', c.name, c.inviteCode);
     if (navigator.share) {
-      await navigator.share({ text, url: location.origin }).catch(() => {});
+      await navigator.share({ text, url: `${location.origin}/signup?code=${c.inviteCode}` }).catch(() => {});
     } else {
       await navigator.clipboard.writeText(c.inviteCode).catch(() => {});
       toast({ text: t('crew.codeCopied') });

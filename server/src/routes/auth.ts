@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import type { DB } from '../db.js';
 import { HttpError, requireAuth, signToken, type AuthUser } from '../auth.js';
-import { parse } from '../util.js';
+import { noopEvents, parse, type Events } from '../util.js';
 
 const credentials = z.object({
   username: z
@@ -18,6 +18,8 @@ const language = z.enum(['en', 'es']);
 const registerSchema = credentials.extend({
   displayName: z.string().trim().min(1).max(40).optional(),
   language: language.optional(),
+  /** A crew's invite code. Required when sign-up is invite-only; the new user joins that crew. */
+  inviteCode: z.string().trim().toUpperCase().optional(),
 });
 const updateMeSchema = z.object({
   displayName: z.string().trim().min(1).max(40).optional(),
@@ -36,11 +38,25 @@ const toAuthUser = (u: UserRow): AuthUser => ({ id: u.id, username: u.username, 
 /** What the app gets about the signed-in user (the token only carries the AuthUser part). */
 const toMe = (u: UserRow) => ({ ...toAuthUser(u), language: u.language });
 
-export function authRoutes(db: DB) {
+export interface SignupPolicy {
+  /** Sign-up needs a crew invite code (except the very first account, the owner's). */
+  inviteOnly: boolean;
+}
+
+export function authRoutes(db: DB, policy: SignupPolicy = { inviteOnly: false }, events: Events = noopEvents) {
   const r = Router();
 
   r.post('/register', (req, res) => {
     const body = parse(registerSchema, req.body);
+    let crewId: number | null = null;
+    if (body.inviteCode) {
+      const crew = db.prepare('SELECT id FROM crews WHERE invite_code = ?').get(body.inviteCode) as
+        { id: number } | undefined;
+      if (!crew) throw new HttpError(400, 'No crew with that invite code', 'invite_invalid');
+      crewId = crew.id;
+    } else if (policy.inviteOnly && db.prepare('SELECT 1 FROM users LIMIT 1').get()) {
+      throw new HttpError(403, 'Sign-up needs an invite code from a crew', 'invite_required');
+    }
     const exists = db.prepare('SELECT 1 FROM users WHERE username = ?').get(body.username);
     if (exists) throw new HttpError(409, 'Username already taken', 'username_taken');
     const hash = bcrypt.hashSync(body.password, 10);
@@ -48,6 +64,10 @@ export function authRoutes(db: DB) {
       .prepare('INSERT INTO users (username, display_name, password_hash, language) VALUES (?, ?, ?, ?)')
       .run(body.username, body.displayName || body.username, hash, body.language ?? null);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid) as UserRow;
+    if (crewId !== null) {
+      db.prepare('INSERT INTO crew_members (crew_id, user_id) VALUES (?, ?)').run(crewId, user.id);
+      events.membershipChanged(user.id, crewId, true);
+    }
     res.status(201).json({ token: signToken(toAuthUser(user)), user: toMe(user) });
   });
 

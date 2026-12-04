@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../state';
 import { useT, type Lang } from '../i18n';
@@ -175,7 +175,9 @@ export function SignupPage() {
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
-  const { submit, error, busy } = useSubmit(() => api.register(username, password, displayName));
+  // Invite links look like /signup?code=AB12CD.
+  const [inviteCode, setInviteCode] = useState(useSearchParams()[0].get('code') ?? '');
+  const { submit, error, busy } = useSubmit(() => api.register(username, password, displayName, inviteCode));
   return (
     <form onSubmit={submit}>
       <AuthLayout
@@ -193,6 +195,19 @@ export function SignupPage() {
         }
       >
         <div className="stack" style={{ gap: 16, marginTop: 8 }}>
+          <label className="field">
+            {t('signup.invite')}
+            <input
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+              autoCapitalize="characters"
+              autoCorrect="off"
+              autoComplete="off"
+              maxLength={6}
+              style={{ letterSpacing: 2 }}
+            />
+            <span className="hint">{t('signup.inviteHint')}</span>
+          </label>
           <label className="field">
             {t('signup.name')}
             <input

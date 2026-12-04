@@ -199,11 +199,12 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
-  register: (username: string, password: string, displayName?: string) =>
+  register: (username: string, password: string, displayName?: string, inviteCode?: string) =>
     req<{ token: string; user: User }>('POST', '/auth/register', {
       username,
       password,
       displayName,
+      inviteCode: inviteCode?.trim() || undefined,
       language: getLang(),
     }),
   login: (username: string, password: string) =>

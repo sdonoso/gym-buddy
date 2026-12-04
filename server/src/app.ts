@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 import type { DB } from './db.js';
 import { HttpError, requireAuth } from './auth.js';
-import { authRoutes } from './routes/auth.js';
+import { authRoutes, type SignupPolicy } from './routes/auth.js';
 import { routineRoutes } from './routes/routines.js';
 import { crewRoutes } from './routes/crews.js';
 import { sessionRoutes, setRoutes } from './routes/sessions.js';
@@ -17,13 +17,14 @@ export function createApp(
   push: PushService = createPush(db, { enabled: false }),
   /** Reads a routine out of free text; null when no AI key is set up (import is then off). */
   reader: RoutineReader | null = null,
+  signup: SignupPolicy = { inviteOnly: false },
 ) {
   const app = express();
   app.use(cors());
   app.use(express.json({ limit: '200kb' }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
-  app.use('/api/auth', authRoutes(db));
+  app.use('/api/auth', authRoutes(db, signup, events));
   app.use('/api/routines/import', requireAuth, importRoutes(db, reader));
   app.use('/api/routines', requireAuth, routineRoutes(db));
   app.use('/api/crews', requireAuth, crewRoutes(db, events));
