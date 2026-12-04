@@ -61,6 +61,18 @@ Formatter first, so the redesign diff contains only design changes.
 | P1.7  | App identity             | App icon, manifest colours and splash screen in direction A; README title without emoji                                                                                                                                                                                                          | ✅     |
 | P1.8  | Quality check            | Contrast AA, tap targets 44 px or more, iPhone and Android screenshots, existing tests pass                                                                                                                                                                                                      | ⬜     |
 
+## Phase 1b: Routines from real use
+
+Rule: a field gets its own place only if the app does something with it; everything else goes in notes (RIR, per side, week rules).
+
+| ID  | Task                   | Done when                                                                                                               | Status |
+| --- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------ |
+| R1  | Rep ranges and seconds | Target is a range (5-7); a set counts reps or seconds (plank); weight 0 shows as no weight; seconds add no volume       | ✅     |
+| R2  | Supersets              | "Superset with next" in the editor; the server goes straight to the next exercise and rests only after each round       | ✅     |
+| R3  | Import from text       | Pasted routine read by Claude into the editor, unsaved; same checks as a manual save; text not stored; 10 imports a day | ✅     |
+| R3b | Try import for real    | Run with `ANTHROPIC_API_KEY` on the real Spanish routine; fix the prompt if anything comes out wrong                    | ⬜     |
+| R4  | "Go up in weight" hint | When every set of an exercise reached the top of its range last time, the workout suggests the next weight step         | ⬜     |
+
 ## Phase 2: Pre-deploy hardening
 
 | ID  | Task              | Done when                                                                                | Status |
@@ -93,7 +105,7 @@ Formatter first, so the redesign diff contains only design changes.
 ## Later
 
 - **Login upgrade**: Google sign-in, email and password reset (Resend free tier); Sign in with Apple with the native app
-- **Features from real use**: S3.7 supersets and drop sets, S3.10 live-status privacy toggle
+- **Features from real use**: drop sets, S3.10 live-status privacy toggle
 - **Native apps**: Capacitor (iOS and Android), native push, store listings
 - **Dark variant of direction A**, if wanted for the gym floor
 - **Exercise library** (see below)
@@ -132,16 +144,18 @@ Notes: the Free Exercise DB dataset is English only, and its photos are real pho
 
 1. **Sign-up**: open to anyone, or invite-only (crew code) for the first weeks?
 2. **Domain**: use the free `*.fly.dev` address first, or buy a domain?
+3. **Import model**: keep Claude Opus 5.5 for imports, or a cheaper model once tried on real routines?
 
 ## Running costs (estimates, verify before paying)
 
-| Item                                                                   | Cost                                                          |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Fly machine, shared-cpu-1x, 256–512 MB                                 | about $2.20–3.70 / month                                      |
-| Fly volume, 1 GB                                                       | about $0.15 / month                                           |
-| Backup storage (Litestream)                                            | free to a few cents / month                                   |
-| Domain (optional)                                                      | about $10–20 / year                                           |
-| Sentry, uptime monitor, GitHub Actions (public repo), Resend free tier | $0                                                            |
-| **Web total**                                                          | **about $3–5 / month**                                        |
-| Native apps later                                                      | + $99 / year Apple, + $25 once Google                         |
-| MuscleWiki videos (optional)                                           | + $10 / month (English); + $39.99 / month for other languages |
+| Item                                                                   | Cost                                                             |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Fly machine, shared-cpu-1x, 256–512 MB                                 | about $2.20–3.70 / month                                         |
+| Fly volume, 1 GB                                                       | about $0.15 / month                                              |
+| Backup storage (Litestream)                                            | free to a few cents / month                                      |
+| Domain (optional)                                                      | about $10–20 / year                                              |
+| Sentry, uptime monitor, GitHub Actions (public repo), Resend free tier | $0                                                               |
+| **Web total**                                                          | **about $3–5 / month**                                           |
+| Native apps later                                                      | + $99 / year Apple, + $25 once Google                            |
+| Import from text (optional, Claude API)                                | rough estimate a few cents per import; at most 10 per user a day |
+| MuscleWiki videos (optional)                                           | + $10 / month (English); + $39.99 / month for other languages    |
