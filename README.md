@@ -67,6 +67,7 @@ Any Docker host works the same way: build the `Dockerfile`, mount a volume at `/
 - `API_PORT` / `PORT` – API port (dev: 4000; production uses `PORT`)
 - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` – Web Push keys for rest alerts (auto-generated in dev)
 - `SIGNUP` – sign-up is invite-only by default (a crew invite code is needed; the first account is free to create). Set `open` to let anyone sign up
+- `SIGNUP_CODE` – a code you give to people who train alone: they sign up without joining any crew (they can join one later)
 - `ANTHROPIC_API_KEY` – turns on "Import from text" (a pasted routine is read by Claude and opened in the editor, unsaved). Without it the feature says it is not available. Each user can import 10 times a day.
 - `IMPORT_MODEL` – Claude model for imports (default `claude-opus-5-5`)
 

@@ -41,6 +41,8 @@ const toMe = (u: UserRow) => ({ ...toAuthUser(u), language: u.language });
 export interface SignupPolicy {
   /** Sign-up needs a crew invite code (except the very first account, the owner's). */
   inviteOnly: boolean;
+  /** Server-wide code for people who train alone: lets them sign up without joining any crew. */
+  soloCode?: string;
 }
 
 export function authRoutes(db: DB, policy: SignupPolicy = { inviteOnly: false }, events: Events = noopEvents) {
@@ -49,7 +51,10 @@ export function authRoutes(db: DB, policy: SignupPolicy = { inviteOnly: false },
   r.post('/register', (req, res) => {
     const body = parse(registerSchema, req.body);
     let crewId: number | null = null;
-    if (body.inviteCode) {
+    const solo = !!policy.soloCode && body.inviteCode === policy.soloCode.trim().toUpperCase();
+    if (solo) {
+      // Signs up on their own; can still join a crew later from the Crew tab.
+    } else if (body.inviteCode) {
       const crew = db.prepare('SELECT id FROM crews WHERE invite_code = ?').get(body.inviteCode) as
         { id: number } | undefined;
       if (!crew) throw new HttpError(400, 'No crew with that invite code', 'invite_invalid');

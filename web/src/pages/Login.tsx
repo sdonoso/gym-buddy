@@ -203,7 +203,7 @@ export function SignupPage() {
               autoCapitalize="characters"
               autoCorrect="off"
               autoComplete="off"
-              maxLength={6}
+              maxLength={20}
               style={{ letterSpacing: 2 }}
             />
             <span className="hint">{t('signup.inviteHint')}</span>

@@ -38,7 +38,8 @@ const app = createApp(
   // Import from text is on only when an Anthropic API key is configured.
   process.env.ANTHROPIC_API_KEY ? claudeReader() : null,
   // Invite-only unless SIGNUP=open: new accounts need a crew's invite code (the first account does not).
-  { inviteOnly: process.env.SIGNUP !== 'open' },
+  // SIGNUP_CODE lets people who train alone sign up without joining a crew.
+  { inviteOnly: process.env.SIGNUP !== 'open', soloCode: process.env.SIGNUP_CODE || undefined },
 );
 
 // In production, serve the built web app from the same origin.

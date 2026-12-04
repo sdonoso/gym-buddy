@@ -44,7 +44,8 @@ const en = {
   'signup.title1': 'Create your',
   'signup.title2': 'account',
   'signup.invite': 'Invite code',
-  'signup.inviteHint': 'Gym Buddy is invite-only. Ask someone in your crew for their code.',
+  'signup.inviteHint':
+    'Gym Buddy is invite-only. Use your crew’s code, or the sign-up code you were given if you train alone.',
   'signup.name': 'Your name',
   'signup.nameHint': 'What your crew sees.',
   'signup.usernameHint': '3 to 30 letters, numbers, dot, dash or underscore.',
@@ -299,7 +300,7 @@ const en = {
   'error.import_empty': 'No exercises found in that text.',
   'error.import_limit': 'You reached today’s import limit. Try again tomorrow.',
   'error.invite_required': 'You need an invite code from a crew to sign up.',
-  'error.invite_invalid': 'That invite code does not match any crew.',
+  'error.invite_invalid': 'That invite code is not valid.',
   'error.server_error': 'Something went wrong. Try again.',
   'error.username_taken': 'That username is taken. Try another one.',
   'error.wrong_credentials': 'Wrong username or password. Check both and try again.',

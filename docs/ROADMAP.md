@@ -76,20 +76,20 @@ Rule: a field gets its own place only if the app does something with it; everyth
 
 ## Phase 2: Pre-deploy hardening
 
-| ID  | Task              | Done when                                                                                                                   | Status |
-| --- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- | ------ |
-| H1  | Lock down CORS    | API and Socket.IO accept only the app's origin in production (today `*`)                                                    | ⬜     |
-| H2  | Security headers  | `helmet` with a CSP that still allows the service worker, push and self-hosted fonts                                        | ⬜     |
-| H3  | Rate limiting     | Login and register return 429 after too many attempts; real client IP behind Fly's proxy                                    | ⬜     |
-| H4  | Password rules    | Minimum length on server and web                                                                                            | ⬜     |
-| H5  | Token lifetime    | 30-day JWT reviewed; logout clears it                                                                                       | ⬜     |
-| H6  | Graceful shutdown | SIGTERM closes HTTP, sockets and SQLite cleanly                                                                             | ⬜     |
-| H7  | Backups           | Fly volume snapshots, plus Litestream to object storage                                                                     | ⬜     |
-| H8  | Restore drill     | A backup restored into a fresh volume works                                                                                 | ⬜     |
-| H9  | Sign-up policy    | Invite-only: sign-up needs a crew invite code (first account excepted); invite links prefill it; `SIGNUP=open` turns it off | ✅     |
-| H10 | Delete my account | User can delete their account and data                                                                                      | ⬜     |
-| H11 | Privacy page      | What we store, why, how to delete                                                                                           | ⬜     |
-| H12 | Smoke test        | One end-to-end browser test: register, start workout, log set, rest, finish                                                 | ⬜     |
+| ID  | Task              | Done when                                                                                                                                                                       | Status |
+| --- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| H1  | Lock down CORS    | API and Socket.IO accept only the app's origin in production (today `*`)                                                                                                        | ⬜     |
+| H2  | Security headers  | `helmet` with a CSP that still allows the service worker, push and self-hosted fonts                                                                                            | ⬜     |
+| H3  | Rate limiting     | Login and register return 429 after too many attempts; real client IP behind Fly's proxy                                                                                        | ⬜     |
+| H4  | Password rules    | Minimum length on server and web                                                                                                                                                | ⬜     |
+| H5  | Token lifetime    | 30-day JWT reviewed; logout clears it                                                                                                                                           | ⬜     |
+| H6  | Graceful shutdown | SIGTERM closes HTTP, sockets and SQLite cleanly                                                                                                                                 | ⬜     |
+| H7  | Backups           | Fly volume snapshots, plus Litestream to object storage                                                                                                                         | ⬜     |
+| H8  | Restore drill     | A backup restored into a fresh volume works                                                                                                                                     | ⬜     |
+| H9  | Sign-up policy    | Invite-only: sign-up needs a crew invite code (first account excepted); invite links prefill it; `SIGNUP_CODE` for people who train alone (no crew); `SIGNUP=open` turns it off | ✅     |
+| H10 | Delete my account | User can delete their account and data                                                                                                                                          | ⬜     |
+| H11 | Privacy page      | What we store, why, how to delete                                                                                                                                               | ⬜     |
+| H12 | Smoke test        | One end-to-end browser test: register, start workout, log set, rest, finish                                                                                                     | ⬜     |
 
 ## Phase 3: Deploy to Fly
 

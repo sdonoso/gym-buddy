@@ -46,7 +46,8 @@ const es: Dict = {
   'signup.title1': 'Crea tu',
   'signup.title2': 'cuenta',
   'signup.invite': 'Código de invitación',
-  'signup.inviteHint': 'Gym Buddy es solo por invitación. Pide el código a alguien de tu crew.',
+  'signup.inviteHint':
+    'Gym Buddy es solo por invitación. Usa el código de tu crew, o el código de registro que te dieron si entrenas solo.',
   'signup.name': 'Tu nombre',
   'signup.nameHint': 'Es el nombre que verá tu crew.',
   'signup.usernameHint': 'De 3 a 30 letras, números, punto, guion o guion bajo.',
@@ -302,7 +303,7 @@ const es: Dict = {
   'error.import_empty': 'No encontramos ejercicios en ese texto.',
   'error.import_limit': 'Llegaste al límite de importaciones de hoy. Vuelve a intentarlo mañana.',
   'error.invite_required': 'Necesitas un código de invitación de un crew para registrarte.',
-  'error.invite_invalid': 'Ese código de invitación no corresponde a ningún crew.',
+  'error.invite_invalid': 'Ese código de invitación no es válido.',
   'error.server_error': 'Algo salió mal. Inténtalo de nuevo.',
   'error.username_taken': 'Ese usuario ya existe. Prueba con otro.',
   'error.wrong_credentials': 'Usuario o contraseña incorrectos. Revisa ambos e inténtalo de nuevo.',

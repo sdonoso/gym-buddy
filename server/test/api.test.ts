@@ -385,7 +385,7 @@ describe('rep ranges, timed exercises and supersets', () => {
 
 describe('invite-only sign-up', () => {
   it('needs a crew code after the first account and joins that crew', async () => {
-    const app = createApp(openDb(':memory:'), undefined, undefined, null, { inviteOnly: true });
+    const app = createApp(openDb(':memory:'), undefined, undefined, null, { inviteOnly: true, soloCode: 'solo-7x' });
     const reg = (body: object) =>
       request(app)
         .post('/api/auth/register')
@@ -407,5 +407,11 @@ describe('invite-only sign-up', () => {
     expect(bob.status).toBe(201);
     const crews = await request(app).get('/api/crews').set('Authorization', `Bearer ${bob.body.token}`);
     expect(crews.body[0].name).toBe('Morning lifters');
+
+    // Someone who trains alone: the server's solo code, no crew joined.
+    const cam = await reg({ username: 'cam', inviteCode: 'SOLO-7X' });
+    expect(cam.status).toBe(201);
+    const camCrews = await request(app).get('/api/crews').set('Authorization', `Bearer ${cam.body.token}`);
+    expect(camCrews.body).toEqual([]);
   });
 });
