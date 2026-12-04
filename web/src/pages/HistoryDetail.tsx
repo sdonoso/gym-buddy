@@ -3,12 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, fmtClock, fmtDate, fmtNum, fmtPlan, type Session } from '../api';
 import { useT } from '../i18n';
 import Icon from '../components/Icon';
-import { BackButton, ErrorNote, Loading } from '../components/ui';
+import { BackButton, ErrorNote, Loading, useConfirm } from '../components/ui';
 import { InlineNum } from './Workout';
 import { sessionStats } from './Summary';
 
 export default function HistoryDetail() {
   const { t } = useT();
+  const ask = useConfirm();
   const { id } = useParams();
   const nav = useNavigate();
   const [s, setS] = useState<Session | null>(null);
@@ -47,7 +48,7 @@ export default function HistoryDetail() {
   }
 
   async function removeWorkout() {
-    if (!confirm(t('history.confirmDelete'))) return;
+    if (!(await ask({ message: t('history.confirmDelete'), action: t('dialog.delete') }))) return;
     await api.discardSession(s!.id);
     nav('/history', { replace: true });
   }
@@ -175,7 +176,10 @@ export default function HistoryDetail() {
                         <button
                           className="icon-btn"
                           aria-label={t('workout.deleteSet')}
-                          onClick={() => confirm(t('workout.confirmDeleteSet')) && apply(() => api.deleteSet(x.id))}
+                          onClick={async () =>
+                            (await ask({ message: t('workout.confirmDeleteSet'), action: t('dialog.delete') })) &&
+                            apply(() => api.deleteSet(x.id))
+                          }
                         >
                           <Icon name="trash" size={18} />
                         </button>

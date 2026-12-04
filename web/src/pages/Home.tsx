@@ -15,7 +15,7 @@ import { useT } from '../i18n';
 import Icon from '../components/Icon';
 import { Rack, TiltedBar } from '../components/Art';
 import { PartnerRow } from '../components/PartnerCard';
-import { Avatar, Chev, ErrorNote, Loading, Title } from '../components/ui';
+import { Avatar, Chev, ErrorNote, Loading, Title, useToast } from '../components/ui';
 
 export const LAST_ROUTINE_KEY = 'gymbuddy.lastRoutine';
 
@@ -40,6 +40,8 @@ export default function HomePage() {
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState('');
   const [starting, setStarting] = useState<number | null>(null);
+  const [copying, setCopying] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     api
@@ -65,6 +67,23 @@ export default function HomePage() {
     setPicking(false);
     localStorage.setItem(LAST_ROUTINE_KEY, String(id));
     api.routine(id).then(setRoutine, (e) => setError(e.message));
+  }
+
+  /** Someone else's routine: make a copy of my own, editable, and train from that. */
+  async function copyToMine() {
+    if (!routine) return;
+    setCopying(true);
+    try {
+      const c = await api.copyRoutine(routine.id);
+      localStorage.setItem(LAST_ROUTINE_KEY, String(c.id));
+      setRoutine(c);
+      setRoutines(await api.routines());
+      toast({ text: t('home.copied'), action: { label: t('common.edit'), to: `/routines/${c.id}` } });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setCopying(false);
+    }
   }
 
   async function start(day: Day) {
@@ -119,17 +138,29 @@ export default function HomePage() {
       ) : (
         routine && (
           <>
-            {(routines.length > 1 || !routine.isOwner) && (
+            {!routine.isOwner && (
+              <div className="owner-banner">
+                <Avatar name={routine.ownerName} size="sm" variant="outline" />
+                <div className="grow" style={{ minWidth: 0 }}>
+                  <span className="tiny muted" style={{ display: 'block' }}>
+                    {t('home.ownersRoutine', routine.ownerName)}
+                  </span>
+                  <span className="strong ellipsis" style={{ display: 'block' }}>
+                    {routine.name}
+                  </span>
+                </div>
+                <button className="btn small" onClick={copyToMine} disabled={copying}>
+                  <Icon name="copy" size={16} />
+                  {t('routines.copy')}
+                </button>
+              </div>
+            )}
+            {routines.length > 1 && (
               <div className="row between">
-                <span className="small muted ellipsis">
-                  {routine.name}
-                  {!routine.isOwner && ` · ${t('routines.by', routine.ownerName)}`}
-                </span>
-                {routines.length > 1 && (
-                  <button className="link-btn" onClick={() => setPicking(!picking)} aria-expanded={picking}>
-                    {t('home.changeRoutine')}
-                  </button>
-                )}
+                <span className="small muted ellipsis">{routine.isOwner ? routine.name : ''}</span>
+                <button className="link-btn" onClick={() => setPicking(!picking)} aria-expanded={picking}>
+                  {t('home.changeRoutine')}
+                </button>
               </div>
             )}
             {picking && (
@@ -143,6 +174,7 @@ export default function HomePage() {
                     onClick={() => choose(r.id)}
                   >
                     {r.name}
+                    {!r.isOwner && <span className="muted"> · {t('routines.by', r.ownerName)}</span>}
                   </button>
                 ))}
               </div>

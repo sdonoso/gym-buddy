@@ -4,7 +4,7 @@ import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 're
 import { AuthProvider, LiveProvider, useAuth } from './state';
 import { LangProvider, useT } from './i18n';
 import Icon from './components/Icon';
-import { OfflineBar, ToastProvider } from './components/ui';
+import { ConfirmProvider, OfflineBar, ToastProvider } from './components/ui';
 import { Welcome, LoginPage, SignupPage } from './pages/Login';
 import HomePage from './pages/Home';
 import WorkoutPage from './pages/Workout';
@@ -65,25 +65,27 @@ function Shell() {
   return (
     <LiveProvider>
       <ToastProvider>
-        <OfflineBar />
-        <main className="app">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/workout" element={<WorkoutPage />} />
-            <Route path="/workout/:id/done" element={<SummaryPage />} />
-            <Route path="/routines" element={<RoutinesPage />} />
-            <Route path="/routines/new" element={<RoutineEditor />} />
-            <Route path="/routines/import" element={<ImportRoutine />} />
-            <Route path="/routines/:id" element={<RoutineEditor />} />
-            <Route path="/crew" element={<CrewPage />} />
-            <Route path="/history" element={<HistoryPage />} />
-            <Route path="/history/:id" element={<HistoryDetail />} />
-            <Route path="/progress/:name" element={<ProgressPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </main>
-        <TabBar />
+        <ConfirmProvider>
+          <OfflineBar />
+          <main className="app">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/workout" element={<WorkoutPage />} />
+              <Route path="/workout/:id/done" element={<SummaryPage />} />
+              <Route path="/routines" element={<RoutinesPage />} />
+              <Route path="/routines/new" element={<RoutineEditor />} />
+              <Route path="/routines/import" element={<ImportRoutine />} />
+              <Route path="/routines/:id" element={<RoutineEditor />} />
+              <Route path="/crew" element={<CrewPage />} />
+              <Route path="/history" element={<HistoryPage />} />
+              <Route path="/history/:id" element={<HistoryDetail />} />
+              <Route path="/progress/:name" element={<ProgressPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
+          <TabBar />
+        </ConfirmProvider>
       </ToastProvider>
     </LiveProvider>
   );

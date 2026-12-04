@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, fmtClock, fmtPlan, type Crew, type Day, type Exercise, type Routine } from '../api';
 import { useT } from '../i18n';
 import Icon from '../components/Icon';
-import { BackButton, ErrorNote, Loading } from '../components/ui';
+import { BackButton, ErrorNote, Loading, useConfirm } from '../components/ui';
 import { LAST_ROUTINE_KEY } from './Home';
 
 const blankExercise = (): Exercise => ({
@@ -45,6 +45,7 @@ function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
 
 export default function RoutineEditor() {
   const { t } = useT();
+  const ask = useConfirm();
   const { id } = useParams();
   const isNew = !id;
   const nav = useNavigate();
@@ -139,7 +140,7 @@ export default function RoutineEditor() {
   }
 
   async function remove() {
-    if (!confirm(t('editor.confirmDelete', routine!.name))) return;
+    if (!(await ask({ message: t('editor.confirmDelete', routine!.name), action: t('dialog.delete') }))) return;
     await api.deleteRoutine(routine!.id);
     nav('/routines');
   }
@@ -226,9 +227,9 @@ export default function RoutineEditor() {
     setDayIdx(days.length - 1);
     setOpen(null);
   }
-  function deleteDay() {
+  async function deleteDay() {
     if (draft!.days.length === 1) return;
-    if (!confirm(t('editor.confirmDeleteDay', day.name))) return;
+    if (!(await ask({ message: t('editor.confirmDeleteDay', day.name), action: t('dialog.delete') }))) return;
     setDraft({ ...draft!, days: draft!.days.filter((_, k) => k !== di) });
     setDayIdx(Math.max(0, di - 1));
     setOpen(null);

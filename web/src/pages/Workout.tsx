@@ -14,7 +14,7 @@ import {
 import { useLive, useTick } from '../state';
 import { useT } from '../i18n';
 import Icon from '../components/Icon';
-import { Avatar, BackButton, ErrorNote, Loading } from '../components/ui';
+import { Avatar, BackButton, ErrorNote, Loading, useConfirm } from '../components/ui';
 
 export default function WorkoutPage() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -48,9 +48,11 @@ export default function WorkoutPage() {
 
 function ActiveWorkout({ session, setSession }: { session: Session; setSession: (s: Session | null) => void }) {
   const { t } = useT();
+  const ask = useConfirm();
   const nav = useNavigate();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   useTick(1000);
 
   const { presence } = useLive();
@@ -77,7 +79,13 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
 
   async function finish() {
     const done = session.exercises.reduce((a, e) => a + e.sets.length, 0);
-    if (!confirm(done ? t('workout.confirmFinish') : t('workout.confirmFinishEmpty'))) return;
+    if (
+      !(await ask({
+        message: done ? t('workout.confirmFinish') : t('workout.confirmFinishEmpty'),
+        action: t('dialog.finish'),
+      }))
+    )
+      return;
     await run(async () => {
       const s = await api.finishSession(session.id);
       nav(`/workout/${s.id}/done`, { replace: true });
@@ -85,7 +93,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   }
 
   async function discard() {
-    if (!confirm(t('workout.confirmDiscard'))) return;
+    if (!(await ask({ message: t('workout.confirmDiscard'), action: t('dialog.discard') }))) return;
     await run(async () => {
       await api.discardSession(session.id);
       setSession(null);
@@ -154,6 +162,17 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
                 : t('workout.target', fmtPlan(current, current.targetSets), fmtClock(current.restSeconds))}
             </div>
             {current.notes && <div className="small muted">{current.notes}</div>}
+            {current.sets.length === 0 && (
+              <button
+                className="link-btn row"
+                style={{ alignSelf: 'flex-start', gap: 6, color: 'var(--on-dark-muted)', padding: '8px 0' }}
+                onClick={() => setSwapping(true)}
+                disabled={busy}
+              >
+                <Icon name="swap" size={16} />
+                {t('workout.swap')}
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -163,12 +182,15 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         <ErrorNote>{error}</ErrorNote>
         {current && (
           <ExerciseSets
-            key={current.id}
+            key={`${current.id}-${current.name}`}
             ex={current}
             busy={busy}
             onLog={(reps, weight) => run(() => api.logSet(session.id, current.id, reps, weight))}
             onEditSet={(id, patch) => run(() => api.updateSet(id, patch))}
-            onDeleteSet={(id) => confirm(t('workout.confirmDeleteSet')) && run(() => api.deleteSet(id))}
+            onDeleteSet={async (id) =>
+              (await ask({ message: t('workout.confirmDeleteSet'), action: t('dialog.delete') })) &&
+              run(() => api.deleteSet(id))
+            }
             onNext={() => {
               const next =
                 session.exercises.find((e) => e.position > current.position && e.sets.length < e.targetSets) ??
@@ -190,6 +212,17 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         </div>
       </div>
 
+      {swapping && current && (
+        <SwapSheet
+          ex={current}
+          onCancel={() => setSwapping(false)}
+          onSave={(name, machine) => {
+            setSwapping(false);
+            run(() => api.swapExercise(session.id, current.id, name, machine));
+          }}
+        />
+      )}
+
       {session.restEndsAt && (
         <RestScreen
           session={session}
@@ -199,6 +232,82 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         />
       )}
     </>
+  );
+}
+
+/** Swap the exercise for today only: another name (and station), same sets, reps and rest. */
+function SwapSheet({
+  ex,
+  onCancel,
+  onSave,
+}: {
+  ex: SessionExercise;
+  onCancel: () => void;
+  onSave: (name: string, machine: string) => void;
+}) {
+  const { t } = useT();
+  const [name, setName] = useState('');
+  const [machine, setMachine] = useState('');
+  const [known, setKnown] = useState<string[]>([]);
+  useEffect(() => {
+    api.exercises().then(
+      (l) => setKnown(l.map((e) => e.name).filter((n) => n !== ex.name)),
+      () => {},
+    );
+  }, [ex.name]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+  return (
+    <div className="sheet-backdrop" onClick={onCancel}>
+      <form
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="swap-title"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) onSave(name.trim(), machine.trim());
+        }}
+      >
+        <p id="swap-title" className="sheet-msg" style={{ marginBottom: 0 }}>
+          {t('workout.swapTitle', ex.name)}
+        </p>
+        <p className="small muted" style={{ margin: '0 0 4px' }}>
+          {t('workout.swapHint')}
+        </p>
+        <label className="field">
+          {t('workout.swapName')}
+          <input
+            className="soft"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            list="swap-known"
+            maxLength={80}
+            autoFocus
+            required
+          />
+          <datalist id="swap-known">
+            {known.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+        </label>
+        <label className="field">
+          {t('workout.swapMachine')}
+          <input className="soft" value={machine} onChange={(e) => setMachine(e.target.value)} maxLength={60} />
+        </label>
+        <button className="btn primary block" disabled={!name.trim()} style={{ marginTop: 4 }}>
+          {t('workout.swapSave')}
+        </button>
+        <button type="button" className="btn block" onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
+      </form>
+    </div>
   );
 }
 

@@ -132,3 +132,70 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     </ToastContext.Provider>
   );
 }
+
+// ---------- Confirm dialog ----------
+interface ConfirmOptions {
+  message: string;
+  /** Label of the button that goes ahead, e.g. "Delete". */
+  action: string;
+}
+const ConfirmContext = createContext<(o: ConfirmOptions) => Promise<boolean>>(async () => false);
+/** In-app replacement for window.confirm(): resolves true when the user goes ahead. */
+export const useConfirm = () => useContext(ConfirmContext);
+
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const { t } = useT();
+  const [open, setOpen] = useState<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const ask = useCallback(
+    (o: ConfirmOptions) =>
+      new Promise<boolean>((resolve) => {
+        setOpen({ ...o, resolve });
+      }),
+    [],
+  );
+  const close = useCallback(
+    (ok: boolean) => {
+      open?.resolve(ok);
+      setOpen(null);
+    },
+    [open],
+  );
+  useEffect(() => {
+    if (!open) return;
+    const back = document.activeElement as HTMLElement | null;
+    cancelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close(false);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      back?.focus?.();
+    };
+  }, [open, close]);
+  return (
+    <ConfirmContext.Provider value={ask}>
+      {children}
+      {open && (
+        <div className="sheet-backdrop" onClick={() => close(false)}>
+          <div
+            className="sheet"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-msg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p id="confirm-msg" className="sheet-msg">
+              {open.message}
+            </p>
+            <button className="btn primary block" onClick={() => close(true)}>
+              {open.action}
+            </button>
+            <button ref={cancelRef} className="btn block" onClick={() => close(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
+    </ConfirmContext.Provider>
+  );
+}

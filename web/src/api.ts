@@ -243,6 +243,9 @@ export const api = {
   discardSession: (id: number) => req<void>('DELETE', `/sessions/${id}`),
   updateSet: (id: number, patch: { reps?: number; weight?: number }) => req<Session>('PATCH', `/sets/${id}`, patch),
   deleteSet: (id: number) => req<Session>('DELETE', `/sets/${id}`),
+  /** Swap an exercise for this workout only; the routine stays as it is. */
+  swapExercise: (sessionId: number, exId: number, name: string, machine: string) =>
+    req<Session>('PATCH', `/sessions/${sessionId}/exercises/${exId}`, { name, machine }),
 
   exercises: () => req<ExerciseSummary[]>('GET', '/exercises'),
   progress: (name: string) => req<ProgressPoint[]>('GET', `/exercises/progress?name=${encodeURIComponent(name)}`),

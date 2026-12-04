@@ -145,6 +145,40 @@ describe('workout flow', () => {
   });
 });
 
+describe('swap an exercise for one workout', () => {
+  it('renames it in the workout only, picks up my last weight, and refuses once sets are logged', async () => {
+    const ana = await user('ana');
+    const r = (await ana.as('post', '/api/routines', legDay)).body;
+    const day = r.days[0];
+
+    // A past workout with hack squat, to take the weight from.
+    let s = (await ana.as('post', '/api/sessions', { routineId: r.id, dayId: day.id })).body;
+    let [squat, press] = s.exercises;
+    let swap = await ana.as('patch', `/api/sessions/${s.id}/exercises/${squat.id}`, { name: 'Hack squat' });
+    expect(swap.status).toBe(200);
+    expect(swap.body.exercises[0]).toMatchObject({ name: 'Hack squat', machine: '', targetWeight: 0, notes: '' });
+    await ana.as('post', `/api/sessions/${s.id}/sets`, { sessionExerciseId: squat.id, reps: 10, weight: 80 });
+    await ana.as('post', `/api/sessions/${s.id}/finish`);
+
+    // The routine itself is unchanged.
+    expect((await ana.as('get', `/api/routines/${r.id}`)).body.days[0].exercises[0].name).toBe('Squat');
+
+    s = (await ana.as('post', '/api/sessions', { routineId: r.id, dayId: day.id })).body;
+    [squat, press] = s.exercises;
+    swap = await ana.as('patch', `/api/sessions/${s.id}/exercises/${squat.id}`, {
+      name: 'hack squat',
+      machine: 'Hack #2',
+    });
+    expect(swap.body.exercises[0]).toMatchObject({ name: 'hack squat', machine: 'Hack #2', targetWeight: 80 });
+    expect(swap.body.exercises[0].previous).toEqual([{ reps: 10, weight: 80 }]);
+
+    await ana.as('post', `/api/sessions/${s.id}/sets`, { sessionExerciseId: press.id, reps: 12, weight: 120 });
+    const late = await ana.as('patch', `/api/sessions/${s.id}/exercises/${press.id}`, { name: 'Lunges' });
+    expect(late.status).toBe(409);
+    expect(late.body.code).toBe('exercise_has_sets');
+  });
+});
+
 describe('crews & sharing', () => {
   it('shares a routine with a crew and exposes live presence', async () => {
     const ana = await user('ana');

@@ -373,6 +373,39 @@ export function sessionRoutes(db: DB, events: Events) {
     res.json(loadSession(db, s.id, me));
   });
 
+  /**
+   * Swap an exercise for this workout only (machine taken, sore shoulder...). The routine is not touched.
+   * Only before any set of it is logged, so a workout never mixes two exercises under one name.
+   */
+  r.patch('/:id/exercises/:exId', (req, res) => {
+    const me = req.user!.id;
+    const s = sessionRow(db, idParam(req.params.id), me);
+    assertActive(s);
+    const body = parse(
+      z.object({ name: z.string().trim().min(1).max(80), machine: z.string().trim().max(60).default('') }),
+      req.body,
+    );
+    const ex = db
+      .prepare('SELECT * FROM session_exercises WHERE id = ? AND session_id = ?')
+      .get(idParam(req.params.exId), s.id) as SessionExerciseRow | undefined;
+    if (!ex) throw new HttpError(400, 'Exercise is not part of this workout', 'exercise_not_in_workout');
+    const logged = db.prepare('SELECT 1 FROM set_logs WHERE session_exercise_id = ?').get(ex.id);
+    if (logged) throw new HttpError(409, 'Sets are already logged for this exercise', 'exercise_has_sets');
+
+    // Start from what I lifted last time on the new exercise; otherwise no weight to aim for.
+    const last = previousSets(db, me, body.name, s.started_at);
+    const weight = last.length ? Math.max(...last.map((l) => l.weight)) : 0;
+    db.prepare('UPDATE session_exercises SET name = ?, machine = ?, target_weight = ?, notes = ? WHERE id = ?').run(
+      body.name,
+      body.machine,
+      weight,
+      '',
+      ex.id,
+    );
+    events.presenceChanged(me);
+    res.json(loadSession(db, s.id, me));
+  });
+
   /** Mark a set as done → starts the rest timer (or moves on inside a superset). */
   r.post('/:id/sets', (req, res) => {
     const me = req.user!.id;

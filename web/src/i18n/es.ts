@@ -7,6 +7,10 @@ const es: Dict = {
   // common
   'common.back': 'Volver',
   'common.cancel': 'Cancelar',
+  'dialog.delete': 'Borrar',
+  'dialog.finish': 'Terminar',
+  'dialog.discard': 'Descartar',
+  'dialog.leave': 'Salir',
   'common.done': 'Listo',
   'common.edit': 'Editar',
   'common.save': 'Guardar',
@@ -62,6 +66,8 @@ const es: Dict = {
     days <= 0 ? 'La última vez · hoy' : days === 1 ? 'La última vez · ayer' : `La última vez · hace ${days} días`,
   'home.noExercises': 'Aún sin ejercicios',
   'home.noRoutine': 'Aún no tienes una rutina. Crea una con tus días, ejercicios y pesos.',
+  'home.ownersRoutine': (name: string) => `Rutina de ${name}, compartida contigo`,
+  'home.copied': 'Copiada a tus rutinas. Ahora puedes cambiarla.',
   'home.changeRoutine': 'Cambiar rutina',
   'home.inProgress': 'En curso',
   'home.setsDone': (done: number, planned: number) => `${done} de ${planned} series`,
@@ -72,6 +78,12 @@ const es: Dict = {
 
   // workout
   'workout.elapsed': 'Tiempo de entrenamiento',
+  'workout.swap': 'Cambiar ejercicio, solo hoy',
+  'workout.swapTitle': (name: string) => `En vez de ${name}`,
+  'workout.swapHint': 'Mismas series, reps y descanso. Tu rutina queda igual.',
+  'workout.swapName': 'Ejercicio',
+  'workout.swapMachine': 'Máquina o lugar (opcional)',
+  'workout.swapSave': 'Usar este hoy',
   'workout.exercises': 'Ejercicios',
   'workout.target': (plan: string, rest: string) => `Objetivo ${plan} · descanso ${rest}`,
   'workout.targetSuperset': (plan: string, next: string) => `Objetivo ${plan} · luego ${next}, sin descanso`,
@@ -319,6 +331,7 @@ const es: Dict = {
   'error.workout_in_progress': 'Ya tienes un entreno en curso. Termínalo o descártalo primero.',
   'error.day_not_found': 'Ese día ya no está en la rutina.',
   'error.partner_workout_ended': 'Ese entreno ya terminó.',
+  'error.exercise_has_sets': 'Ya anotaste series de este ejercicio, así que no se puede cambiar.',
   'error.exercise_not_in_workout': 'Ese ejercicio no es parte de este entreno.',
   'error.set_not_found': 'No se encontró la serie.',
 };

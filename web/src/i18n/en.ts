@@ -5,6 +5,10 @@ const en = {
   // common
   'common.back': 'Back',
   'common.cancel': 'Cancel',
+  'dialog.delete': 'Delete',
+  'dialog.finish': 'Finish',
+  'dialog.discard': 'Discard',
+  'dialog.leave': 'Leave',
   'common.done': 'Done',
   'common.edit': 'Edit',
   'common.save': 'Save',
@@ -60,6 +64,8 @@ const en = {
     days <= 0 ? 'Last time · today' : days === 1 ? 'Last time · yesterday' : `Last time · ${days} days ago`,
   'home.noExercises': 'No exercises yet',
   'home.noRoutine': 'You don’t have a routine yet. Make one with your days, exercises and weights.',
+  'home.ownersRoutine': (name: string) => `${name}’s routine, shared with you`,
+  'home.copied': 'Copied to your routines. Now it is yours to change.',
   'home.changeRoutine': 'Change routine',
   'home.inProgress': 'In progress',
   'home.setsDone': (done: number, planned: number) => `${done} of ${planned} sets`,
@@ -70,6 +76,12 @@ const en = {
 
   // workout
   'workout.elapsed': 'Workout time',
+  'workout.swap': 'Change exercise, today only',
+  'workout.swapTitle': (name: string) => `Instead of ${name}`,
+  'workout.swapHint': 'Same sets, reps and rest. Your routine stays as it is.',
+  'workout.swapName': 'Exercise',
+  'workout.swapMachine': 'Machine or station (optional)',
+  'workout.swapSave': 'Use this today',
   'workout.exercises': 'Exercises',
   'workout.target': (plan: string, rest: string) => `Target ${plan} · rest ${rest}`,
   'workout.targetSuperset': (plan: string, next: string) => `Target ${plan} · then ${next}, no rest`,
@@ -316,6 +328,7 @@ const en = {
   'error.workout_in_progress': 'You already have a workout in progress. Finish or discard it first.',
   'error.day_not_found': 'That day is not in the routine anymore.',
   'error.partner_workout_ended': 'That workout has already ended.',
+  'error.exercise_has_sets': 'Sets are already logged for this exercise, so it can no longer be changed.',
   'error.exercise_not_in_workout': 'That exercise is not part of this workout.',
   'error.set_not_found': 'Set not found.',
 };

@@ -5,7 +5,7 @@ import { useT } from '../i18n';
 import Icon from '../components/Icon';
 import { Partners } from '../components/Art';
 import PartnerCard from '../components/PartnerCard';
-import { Avatar, ErrorNote, Loading, Title, useToast } from '../components/ui';
+import { Avatar, ErrorNote, Loading, Title, useConfirm, useToast } from '../components/ui';
 
 export default function CrewPage() {
   const { t } = useT();
@@ -67,6 +67,7 @@ function CrewSection({ crew: c, onLeft }: { crew: Crew; onLeft: () => void }) {
   const { user } = useAuth();
   const { presence, connected } = useLive();
   const toast = useToast();
+  const ask = useConfirm();
 
   const live = c.members.filter((m) => presence[m.id] && m.id !== user?.id);
   const idle = c.members.filter((m) => !presence[m.id] && m.id !== user?.id);
@@ -82,7 +83,7 @@ function CrewSection({ crew: c, onLeft }: { crew: Crew; onLeft: () => void }) {
   }
 
   async function leave() {
-    if (!confirm(t('crew.confirmLeave', c.name))) return;
+    if (!(await ask({ message: t('crew.confirmLeave', c.name), action: t('dialog.leave') }))) return;
     await api.leaveCrew(c.id);
     onLeft();
   }
