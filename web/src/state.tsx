@@ -15,6 +15,8 @@ interface AuthCtx {
 const AuthContext = createContext<AuthCtx>(null!);
 export const useAuth = () => useContext(AuthContext);
 
+const USER_KEY = 'gymbuddy.user';
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(!!getToken());
@@ -29,13 +31,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [setChoice],
   );
 
+  // Only a rejected token signs you out (handled in api.ts on 401). If the server can't be
+  // reached (bad signal at the gym, server restarting), keep the last known user and retry.
   useEffect(() => {
     if (!getToken()) return;
-    api
-      .me()
-      .then((r) => apply(r.user))
-      .catch(() => setToken(null))
-      .finally(() => setLoading(false));
+    let timer: ReturnType<typeof setTimeout>;
+    let cancelled = false;
+    const load = (wait: number) =>
+      api.me().then(
+        (r) => {
+          if (cancelled) return;
+          localStorage.setItem(USER_KEY, JSON.stringify(r.user));
+          apply(r.user);
+          setLoading(false);
+        },
+        () => {
+          if (cancelled) return;
+          const cached = localStorage.getItem(USER_KEY);
+          if (cached) apply(JSON.parse(cached) as User);
+          setLoading(false);
+          timer = setTimeout(() => load(Math.min(wait * 2, 30_000)), wait);
+        },
+      );
+    load(2000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [apply]);
 
   const value = useMemo<AuthCtx>(
@@ -44,14 +66,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       signIn: (token, u) => {
         setToken(token);
+        localStorage.setItem(USER_KEY, JSON.stringify(u));
         apply(u);
       },
       signOut: () => {
         setToken(null);
+        localStorage.removeItem(USER_KEY);
         setUser(null);
       },
       updateUser: (u, token) => {
         if (token) setToken(token);
+        localStorage.setItem(USER_KEY, JSON.stringify(u));
         apply(u);
       },
     }),

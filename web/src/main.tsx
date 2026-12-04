@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 're
 import { AuthProvider, LiveProvider, useAuth } from './state';
 import { LangProvider, useT } from './i18n';
 import Icon from './components/Icon';
+import NowBar from './components/NowBar';
 import { ConfirmProvider, OfflineBar, ToastProvider } from './components/ui';
 import { Welcome, LoginPage, SignupPage } from './pages/Login';
 import HomePage from './pages/Home';
@@ -35,6 +36,7 @@ function TabBar() {
   ] as const;
   return (
     <nav className="tabbar" aria-label={t('nav.label')}>
+      <NowBar />
       <div className="tabbar-inner">
         {tabs.map((tab) => (
           <NavLink key={tab.to} to={tab.to} end={tab.to === '/'}>

@@ -56,6 +56,9 @@ const en = {
   'signup.usernameHint': '3 to 30 letters, numbers, dot, dash or underscore.',
 
   // home
+  'now.back': (day: string) => `Back to your workout: ${day}`,
+  'now.rest': (time: string) => `Rest ${time}`,
+  'now.restDone': 'Rest over',
   'home.hello': (name: string) => `Hello ${name}, choose`,
   'home.today': 'Today’s Training',
   'home.upNext': 'Up next',

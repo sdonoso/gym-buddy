@@ -58,6 +58,9 @@ const es: Dict = {
   'signup.usernameHint': 'De 3 a 30 letras, números, punto, guion o guion bajo.',
 
   // home
+  'now.back': (day: string) => `Volver a tu entreno: ${day}`,
+  'now.rest': (time: string) => `Descanso ${time}`,
+  'now.restDone': 'Descanso terminado',
   'home.hello': (name: string) => `Hola ${name}, elige`,
   'home.today': 'El entreno de hoy',
   'home.upNext': 'Te toca',

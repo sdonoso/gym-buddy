@@ -188,6 +188,7 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   syncClock(res);
   if (res.status === 401 && token) {
     setToken(null);
+    localStorage.removeItem('gymbuddy.user');
     window.location.reload();
   }
   if (!res.ok) {

@@ -81,10 +81,11 @@ export function crewRoutes(db: DB, events: Events) {
     const me = req.user!.id;
     const users = db
       .prepare(
-        `SELECT DISTINCT m2.user_id FROM crew_members m1 JOIN crew_members m2 ON m2.crew_id = m1.crew_id
-         WHERE m1.user_id = ?`,
+        `SELECT m2.user_id FROM crew_members m1 JOIN crew_members m2 ON m2.crew_id = m1.crew_id
+         WHERE m1.user_id = ?
+         UNION SELECT ?`, // always me, even without a crew (the "workout in progress" bar)
       )
-      .all(me) as { user_id: number }[];
+      .all(me, me) as { user_id: number }[];
     res.json(users.map((u) => presenceForUser(db, u.user_id)).filter(Boolean));
   });
 
