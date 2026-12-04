@@ -231,7 +231,12 @@ export const api = {
   presence: () => req<Presence[]>('GET', '/crews/presence'),
 
   activeSession: () => req<Session | null>('GET', '/sessions/active'),
-  startSession: (routineId: number, dayId: number) => req<Session>('POST', '/sessions', { routineId, dayId }),
+  /** Start a day of a routine; with `withSessionId`, train together with that crew-mate. */
+  startSession: (routineId: number, dayId: number, withSessionId?: number) =>
+    req<Session>('POST', '/sessions', { routineId, dayId, withSessionId }),
+  /** Train together while both already train, each with their own exercises. */
+  linkSession: (id: number, sessionId: number) => req<Session>('POST', `/sessions/${id}/link`, { sessionId }),
+  unlinkSession: (id: number) => req<Session>('DELETE', `/sessions/${id}/link`),
   joinSession: (sessionId: number) => req<Session>('POST', '/sessions/join', { sessionId }),
   session: (id: number) => req<Session>('GET', `/sessions/${id}`),
   history: () => req<SessionSummary[]>('GET', '/sessions'),

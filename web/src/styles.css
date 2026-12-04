@@ -1519,3 +1519,36 @@ textarea.input {
 .has-now .toast {
   bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 78px);
 }
+
+/* Train together: what will I train */
+.join-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px 10px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-lg);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font-size: 15px;
+}
+.join-option:first-of-type {
+  border-color: var(--ink);
+}
+.join-select {
+  max-width: 55%;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--muted-1);
+  text-align: right;
+}
+.buddy-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}

@@ -1,10 +1,20 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, fmtClock, serverNow, type Presence } from '../api';
+import {
+  api,
+  fmtClock,
+  serverNow,
+  type Presence,
+  type Routine,
+  type RoutineSummary,
+  type SessionSummary,
+} from '../api';
+
+import { LAST_ROUTINE_KEY, nextDayIndex } from '../nextDay';
 import { useAuth, useLive, useTick } from '../state';
 import { useT } from '../i18n';
 import Icon from './Icon';
-import { Avatar } from './ui';
+import { Avatar, ErrorNote, Sheet } from './ui';
 
 /** "Leg press · Machine 1 · set 2 of 3" style status for a crew-mate who is training. */
 function usePartnerStatus(p: Presence) {
@@ -17,23 +27,118 @@ function usePartnerStatus(p: Presence) {
   return { resting, setLabel, restLabel };
 }
 
-/** Joining starts my own copy of their workout, linked to theirs. */
+/**
+ * "Train together": joining asks what I'll train. Either the same day as my partner (a copy, with
+ * my weights) or a day of my own routine. Both link the two workouts.
+ */
 function useJoin(p: Presence) {
+  const [open, setOpen] = useState(false);
+  const sheet = open ? <JoinSheet p={p} onClose={() => setOpen(false)} /> : null;
+  return { join: () => setOpen(true), joining: open, sheet };
+}
+
+function JoinSheet({ p, onClose }: { p: Presence; onClose: () => void }) {
+  const { t } = useT();
   const nav = useNavigate();
-  const [joining, setJoining] = useState(false);
+  const [routines, setRoutines] = useState<RoutineSummary[] | null>(null);
+  const [routine, setRoutine] = useState<Routine | null>(null);
+  const [history, setHistory] = useState<SessionSummary[]>([]);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  async function join() {
+  const close = useCallback(onClose, [onClose]);
+
+  useEffect(() => {
+    api.history().then(setHistory, () => {});
+    api.routines().then(
+      (list) => {
+        setRoutines(list);
+        const last = Number(localStorage.getItem(LAST_ROUTINE_KEY));
+        const pick = list.find((r) => r.id === last) ?? list.find((r) => r.isOwner) ?? list[0];
+        if (pick) api.routine(pick.id).then(setRoutine, () => {});
+      },
+      (e) => setError(e.message),
+    );
+  }, []);
+
+  async function go(fn: () => Promise<unknown>) {
     setError('');
-    setJoining(true);
+    setBusy(true);
     try {
-      await api.joinSession(p.sessionId);
+      await fn();
       nav('/workout');
     } catch (e) {
       setError((e as Error).message);
-      setJoining(false);
+      setBusy(false);
     }
   }
-  return { join, joining, error };
+
+  const next = routine ? nextDayIndex(routine, history) : 0;
+  return (
+    <Sheet title={t('join.title', p.displayName)} onClose={close}>
+      <button className="join-option" disabled={busy} onClick={() => go(() => api.joinSession(p.sessionId))}>
+        <span className="grow">
+          <span className="strong" style={{ display: 'block' }}>
+            {t('join.same')}
+          </span>
+          <span className="small muted ellipsis" style={{ display: 'block' }}>
+            {p.dayName}
+          </span>
+        </span>
+        <Icon name="chevron-right" size={18} />
+      </button>
+
+      {routines && routines.length > 0 && (
+        <>
+          <div className="row between" style={{ marginTop: 8 }}>
+            <span className="label-caps muted">{t('join.mine')}</span>
+            {routines.length > 1 && (
+              <select
+                className="join-select"
+                aria-label={t('nav.routines')}
+                value={routine?.id ?? ''}
+                onChange={(e) => api.routine(Number(e.target.value)).then(setRoutine, () => {})}
+              >
+                {routines.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          {routine?.days
+            .filter((d) => d.exercises.length > 0)
+            .map((d) => (
+              <button
+                key={d.id}
+                className="join-option"
+                disabled={busy}
+                onClick={() => {
+                  localStorage.setItem(LAST_ROUTINE_KEY, String(routine.id));
+                  go(() => api.startSession(routine.id, d.id!, p.sessionId));
+                }}
+              >
+                <span className="grow">
+                  {routine.days.indexOf(d) === next && (
+                    <span className="label-caps muted" style={{ display: 'block' }}>
+                      {t('home.upNext')}
+                    </span>
+                  )}
+                  <span className="strong ellipsis" style={{ display: 'block' }}>
+                    {d.name}
+                  </span>
+                </span>
+                <Icon name="chevron-right" size={18} />
+              </button>
+            ))}
+        </>
+      )}
+      <p className="small muted" style={{ margin: 0 }}>
+        {t('join.hint')}
+      </p>
+      <ErrorNote>{error}</ErrorNote>
+    </Sheet>
+  );
 }
 
 function useCanJoin(p: Presence) {
@@ -50,7 +155,7 @@ export default function PartnerCard({ p, tone = 'dark' }: { p: Presence; tone?: 
   const { t } = useT();
   const { resting, setLabel, restLabel } = usePartnerStatus(p);
   const { canJoin, withMe, others } = useCanJoin(p);
-  const { join, joining, error } = useJoin(p);
+  const { join, joining, sheet } = useJoin(p);
   const elapsed = (serverNow() - Date.parse(p.startedAt)) / 1000;
   const pct = (p.totalSetsDone / Math.max(1, p.totalSetsPlanned)) * 100;
 
@@ -115,7 +220,7 @@ export default function PartnerCard({ p, tone = 'dark' }: { p: Presence; tone?: 
           {t('partner.trainTogether')}
         </button>
       )}
-      {error && <div className="small">{error}</div>}
+      {sheet}
     </section>
   );
 }
@@ -126,7 +231,7 @@ export function PartnerRow({ p }: { p: Presence }) {
   const { t } = useT();
   const { setLabel, restLabel } = usePartnerStatus(p);
   const { canJoin } = useCanJoin(p);
-  const { join, joining, error } = useJoin(p);
+  const { join, joining, sheet } = useJoin(p);
   return (
     <div className="card outline row">
       <Link to="/crew" className="row grow" style={{ textDecoration: 'none', minWidth: 0 }}>
@@ -144,7 +249,6 @@ export function PartnerRow({ p }: { p: Presence }) {
                 : t('partner.warmingUp')}
             </span>
           </div>
-          {error && <div className="small">{error}</div>}
         </div>
       </Link>
       {canJoin && (
@@ -152,6 +256,7 @@ export function PartnerRow({ p }: { p: Presence }) {
           {t('partner.join')}
         </button>
       )}
+      {sheet}
     </div>
   );
 }

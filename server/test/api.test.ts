@@ -266,6 +266,46 @@ describe('push subscriptions', () => {
 });
 
 describe('train together (join a partner workout)', () => {
+  it('links workouts with different routines, both ways, and unlinks without ending them', async () => {
+    const ana = await user('ana');
+    const bob = await user('bob');
+    const cid = await user('cid');
+    const crew = (await ana.as('post', '/api/crews', { name: 'Gym' })).body;
+    await bob.as('post', '/api/crews/join', { code: crew.inviteCode });
+    await cid.as('post', '/api/crews/join', { code: crew.inviteCode });
+    const anaR = (await ana.as('post', '/api/routines', legDay)).body;
+    const bobR = (await bob.as('post', '/api/routines', { ...legDay, name: 'Bob plan' })).body;
+    const cidR = (await cid.as('post', '/api/routines', legDay)).body;
+
+    // Ana trains; Bob starts HIS routine together with her.
+    const a = (await ana.as('post', '/api/sessions', { routineId: anaR.id, dayId: anaR.days[0].id })).body;
+    const b = (
+      await bob.as('post', '/api/sessions', { routineId: bobR.id, dayId: bobR.days[0].id, withSessionId: a.id })
+    ).body;
+    expect(b).toMatchObject({ routineName: 'Bob plan', joinedFromSessionId: a.id });
+    expect(b.with.map((x: any) => x.userId)).toEqual([ana.id]);
+    expect((await ana.as('get', `/api/sessions/${a.id}`)).body.with.map((x: any) => x.userId)).toEqual([bob.id]);
+
+    // Cid already trains on his own, then links with Bob: all three end up together.
+    const c = (await cid.as('post', '/api/sessions', { routineId: cidR.id, dayId: cidR.days[0].id })).body;
+    const linked = await cid.as('post', `/api/sessions/${c.id}/link`, { sessionId: b.id });
+    expect(linked.status).toBe(200);
+    expect(linked.body.with.map((x: any) => x.userId).sort()).toEqual([ana.id, bob.id].sort());
+    expect(linked.body.exercises).toHaveLength(c.exercises.length); // his own exercises, untouched
+
+    // Ana (the root) leaves the group: Bob and Cid stay together, everyone keeps training.
+    const left = await ana.as('delete', `/api/sessions/${a.id}/link`);
+    expect(left.body.with).toEqual([]);
+    expect(left.body.finishedAt).toBeNull();
+    expect((await bob.as('get', `/api/sessions/${b.id}`)).body.with.map((x: any) => x.userId)).toEqual([cid.id]);
+
+    // Only crew-mates, only running workouts.
+    const eve = await user('eve');
+    const eR = (await eve.as('post', '/api/routines', legDay)).body;
+    const e = (await eve.as('post', '/api/sessions', { routineId: eR.id, dayId: eR.days[0].id })).body;
+    expect((await eve.as('post', `/api/sessions/${e.id}/link`, { sessionId: a.id })).status).toBe(404);
+  });
+
   it('joins a crew-mate workout with my own weights and links presence both ways', async () => {
     const ana = await user('ana');
     const bob = await user('bob');

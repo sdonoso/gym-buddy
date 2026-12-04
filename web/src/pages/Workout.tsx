@@ -130,12 +130,9 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
             </span>
           </span>
         </div>
-        {session.with.length > 0 && (
-          <div className="small muted meta">
-            <Icon name="users" size={16} />
-            {t('partner.with', session.with.map((b) => b.displayName).join(', '))}
-          </div>
-        )}
+        {buddies.map((b) => (
+          <BuddyLine key={b.userId} b={b} />
+        ))}
         {current && (
           <ExerciseNav
             exercises={session.exercises}
@@ -227,7 +224,45 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
               {t('home.nobodyTraining')}
             </p>
           ) : (
-            crewNow.map((p) => <PartnerRow key={p.userId} p={p} />)
+            crewNow.map((p) => {
+              const together = session.with.some((b) => b.userId === p.userId);
+              return (
+                <div key={p.userId} className="stack tight">
+                  <PartnerRow p={p} />
+                  {together ? (
+                    <span className="small muted" style={{ paddingLeft: 4 }}>
+                      {t('join.together')}
+                    </span>
+                  ) : (
+                    <button
+                      className="btn small"
+                      style={{ alignSelf: 'flex-start' }}
+                      disabled={busy}
+                      onClick={() => {
+                        setShowCrew(false);
+                        run(() => api.linkSession(session.id, p.sessionId));
+                      }}
+                    >
+                      <Icon name="users-plus" size={16} />
+                      {t('join.link', p.displayName)}
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+          {session.with.length > 0 && (
+            <button
+              className="btn text"
+              style={{ alignSelf: 'flex-start' }}
+              disabled={busy}
+              onClick={() => {
+                setShowCrew(false);
+                run(() => api.unlinkSession(session.id));
+              }}
+            >
+              {t('join.leave')}
+            </button>
           )}
         </Sheet>
       )}
@@ -743,6 +778,26 @@ function beep() {
   } catch {
     /* audio not available */
   }
+}
+
+/** Header line for someone I train with: what they're on right now, or their rest countdown. */
+function BuddyLine({ b }: { b: Presence }) {
+  const { t } = useT();
+  const rest = b.restEndsAt ? (Date.parse(b.restEndsAt) - serverNow()) / 1000 : null;
+  const ex = b.exercise;
+  const status =
+    rest !== null && rest > 0
+      ? t('partner.resting', fmtClock(rest))
+      : ex
+        ? `${ex.name} · ${t('workout.setOf', Math.min(ex.setsDone + 1, ex.setsTotal), ex.setsTotal)}`
+        : t('partner.warmingUp');
+  return (
+    <div className="buddy-line small">
+      <Avatar name={b.displayName} size="xs" variant="soft" />
+      <span className="strong">{b.displayName}</span>
+      <span className="muted ellipsis num">{status}</span>
+    </div>
+  );
 }
 
 /** "Bob is on this rack, resting 1:12. Your turn now." — helps two people alternate sets. */

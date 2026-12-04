@@ -15,9 +15,8 @@ import { useT } from '../i18n';
 import Icon from '../components/Icon';
 import { Rack, TiltedBar } from '../components/Art';
 import { PartnerRow } from '../components/PartnerCard';
+import { LAST_ROUTINE_KEY, nextDayIndex } from '../nextDay';
 import { Avatar, Chev, ErrorNote, Loading, Title, useToast } from '../components/ui';
-
-export const LAST_ROUTINE_KEY = 'gymbuddy.lastRoutine';
 
 /** Rough length of a day: each set takes ~40s plus its rest. */
 const estimateMinutes = (d: Day) =>
@@ -106,11 +105,7 @@ export default function HomePage() {
   // Next day = the one after the last day I finished in this routine.
   const done = routine ? history.filter((h) => h.routineName === routine.name) : [];
   const lastFor = (d: Day) => done.find((h) => h.dayName === d.name);
-  let nextIdx = 0;
-  if (routine && done[0]) {
-    const i = routine.days.findIndex((d) => d.name === done[0].dayName);
-    if (i >= 0) nextIdx = (i + 1) % routine.days.length;
-  }
+  const nextIdx = routine ? nextDayIndex(routine, history) : 0;
 
   return (
     <div className="page">

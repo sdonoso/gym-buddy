@@ -4,7 +4,7 @@ import { api, fmtClock, fmtPlan, type Crew, type Day, type Exercise, type Routin
 import { useT } from '../i18n';
 import Icon from '../components/Icon';
 import { BackButton, ErrorNote, Loading, useConfirm } from '../components/ui';
-import { LAST_ROUTINE_KEY } from './Home';
+import { LAST_ROUTINE_KEY } from '../nextDay';
 
 const blankExercise = (): Exercise => ({
   name: '',
