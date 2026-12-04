@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import {
   api,
@@ -11,10 +11,11 @@ import {
   type Session,
   type SessionExercise,
 } from '../api';
-import { useLive, useTick } from '../state';
+import { useAuth, useLive, useTick } from '../state';
 import { useT } from '../i18n';
 import Icon from '../components/Icon';
-import { Avatar, BackButton, ErrorNote, Loading, useConfirm } from '../components/ui';
+import { Avatar, BackButton, ErrorNote, Loading, Sheet, useConfirm } from '../components/ui';
+import { PartnerRow } from '../components/PartnerCard';
 
 export default function WorkoutPage() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -53,12 +54,17 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [swapping, setSwapping] = useState(false);
+  const [showCrew, setShowCrew] = useState(false);
+  const closeCrew = useCallback(() => setShowCrew(false), []);
+  const { user } = useAuth();
   useTick(1000);
 
   const { presence } = useLive();
   const current = session.exercises.find((e) => e.id === session.currentExerciseId) ?? session.exercises[0];
   // Crew-mates in this linked workout, with their live status.
   const buddies = session.with.map((b) => presence[b.userId]).filter((p): p is Presence => !!p);
+  // Everyone in my crews training right now (shown only when I open it).
+  const crewNow = Object.values(presence).filter((p) => p.userId !== user?.id);
   const buddiesOn = (name: string) => buddies.filter((b) => b.exercise?.name.toLowerCase() === name.toLowerCase());
   const elapsed = (serverNow() - Date.parse(session.startedAt)) / 1000;
   const group = current ? supersetOf(session.exercises, current) : [];
@@ -108,8 +114,20 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
           <span className="small muted ellipsis" style={{ padding: '0 8px' }}>
             {session.dayName}
           </span>
-          <span className="pill-clock num" aria-label={t('workout.elapsed')}>
-            {fmtClock(elapsed)}
+          <span className="row" style={{ gap: 8 }}>
+            {crewNow.length > 0 && (
+              <button
+                className="crew-pill"
+                onClick={() => setShowCrew(true)}
+                aria-label={t('workout.crewNow', crewNow.length)}
+              >
+                <Icon name="users" size={16} />
+                <span className="num">{crewNow.length}</span>
+              </button>
+            )}
+            <span className="pill-clock num" aria-label={t('workout.elapsed')}>
+              {fmtClock(elapsed)}
+            </span>
           </span>
         </div>
         {session.with.length > 0 && (
@@ -118,24 +136,14 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
             {t('partner.with', session.with.map((b) => b.displayName).join(', '))}
           </div>
         )}
-        <div className="chips" role="tablist" aria-label={t('workout.exercises')}>
-          {session.exercises.map((e) => {
-            const complete = e.sets.length >= e.targetSets;
-            const on = e.id === current?.id;
-            return (
-              <button
-                key={e.id}
-                role="tab"
-                aria-selected={on}
-                className={`chip ${on ? 'on' : ''} ${complete ? 'done' : ''}`}
-                onClick={() => !on && run(() => api.updateSession(session.id, { currentExerciseId: e.id }))}
-              >
-                {complete && <Icon name="check" size={14} stroke={2.4} />}
-                {e.name} · {e.sets.length}/{e.targetSets}
-              </button>
-            );
-          })}
-        </div>
+        {current && (
+          <ExerciseNav
+            exercises={session.exercises}
+            current={current}
+            disabled={busy}
+            onGo={(id) => run(() => api.updateSession(session.id, { currentExerciseId: id }))}
+          />
+        )}
         {current && (
           <div className="stack tight">
             <h1 className="slab" style={{ margin: 0, fontSize: 34, fontWeight: 500, lineHeight: 1.05 }}>
@@ -212,6 +220,18 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         </div>
       </div>
 
+      {showCrew && (
+        <Sheet title={t('workout.crewTitle')} onClose={closeCrew}>
+          {crewNow.length === 0 ? (
+            <p className="small muted" style={{ margin: 0 }}>
+              {t('home.nobodyTraining')}
+            </p>
+          ) : (
+            crewNow.map((p) => <PartnerRow key={p.userId} p={p} />)
+          )}
+        </Sheet>
+      )}
+
       {swapping && current && (
         <SwapSheet
           ex={current}
@@ -230,6 +250,89 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
           onAdd={(s) => run(() => api.updateSession(session.id, { addRestSeconds: s }))}
           onDone={() => run(() => api.endRest(session.id))}
         />
+      )}
+    </>
+  );
+}
+
+/**
+ * Where am I in the workout: one bar segment per exercise (filled as sets get done),
+ * arrows to move freely (sets can be left undone), and the full list on tap.
+ */
+function ExerciseNav({
+  exercises,
+  current,
+  disabled,
+  onGo,
+}: {
+  exercises: SessionExercise[];
+  current: SessionExercise;
+  disabled: boolean;
+  onGo: (id: number) => void;
+}) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const i = exercises.indexOf(current);
+  const prev = exercises[i - 1];
+  const next = exercises[i + 1];
+  return (
+    <>
+      <div className="ex-bar" aria-hidden="true">
+        {exercises.map((e) => (
+          <span key={e.id} className={e.id === current.id ? 'on' : ''}>
+            <i style={{ width: `${Math.min(100, (e.sets.length / Math.max(1, e.targetSets)) * 100)}%` }} />
+          </span>
+        ))}
+      </div>
+      <div className="ex-nav">
+        <button
+          className="icon-btn"
+          aria-label={t('workout.prevExercise')}
+          disabled={!prev || disabled}
+          onClick={() => prev && onGo(prev.id)}
+        >
+          <Icon name="chevron-left" size={22} />
+        </button>
+        <button className="ex-nav-label" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          {t('workout.exerciseOf', i + 1, exercises.length)}
+          <Icon name="list" size={16} />
+        </button>
+        <button
+          className="icon-btn"
+          aria-label={t('workout.nextExercise')}
+          disabled={!next || disabled}
+          onClick={() => next && onGo(next.id)}
+        >
+          <Icon name="chevron-right" size={22} />
+        </button>
+      </div>
+      {open && (
+        <Sheet title={t('workout.exercises')} onClose={close}>
+          <ol className="ex-list">
+            {exercises.map((e, k) => {
+              const done = e.sets.length >= e.targetSets;
+              return (
+                <li key={e.id}>
+                  <button
+                    className={e.id === current.id ? 'on' : ''}
+                    aria-current={e.id === current.id ? 'step' : undefined}
+                    onClick={() => {
+                      setOpen(false);
+                      if (e.id !== current.id) onGo(e.id);
+                    }}
+                  >
+                    <span className="ex-num">{done ? <Icon name="check" size={16} stroke={2.4} /> : k + 1}</span>
+                    <span className="grow ellipsis">{e.name}</span>
+                    <span className="small muted num">
+                      {e.sets.length}/{e.targetSets}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </Sheet>
       )}
     </>
   );

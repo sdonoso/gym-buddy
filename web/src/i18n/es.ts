@@ -7,6 +7,7 @@ const es: Dict = {
   // common
   'common.back': 'Volver',
   'common.cancel': 'Cancelar',
+  'common.close': 'Cerrar',
   'dialog.delete': 'Borrar',
   'dialog.finish': 'Terminar',
   'dialog.discard': 'Descartar',
@@ -84,6 +85,10 @@ const es: Dict = {
   'workout.swapName': 'Ejercicio',
   'workout.swapMachine': 'Máquina o lugar (opcional)',
   'workout.swapSave': 'Usar este hoy',
+  'workout.exerciseOf': (i: number, n: number) => `Ejercicio ${i} de ${n}`,
+  'workout.prevExercise': 'Ejercicio anterior',
+  'workout.crewNow': (n: number) => `${n} de tu crew entrenando ahora`,
+  'workout.crewTitle': 'Tu crew ahora',
   'workout.exercises': 'Ejercicios',
   'workout.target': (plan: string, rest: string) => `Objetivo ${plan} · descanso ${rest}`,
   'workout.targetSuperset': (plan: string, next: string) => `Objetivo ${plan} · luego ${next}, sin descanso`,

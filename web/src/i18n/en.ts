@@ -5,6 +5,7 @@ const en = {
   // common
   'common.back': 'Back',
   'common.cancel': 'Cancel',
+  'common.close': 'Close',
   'dialog.delete': 'Delete',
   'dialog.finish': 'Finish',
   'dialog.discard': 'Discard',
@@ -82,6 +83,10 @@ const en = {
   'workout.swapName': 'Exercise',
   'workout.swapMachine': 'Machine or station (optional)',
   'workout.swapSave': 'Use this today',
+  'workout.exerciseOf': (i: number, n: number) => `Exercise ${i} of ${n}`,
+  'workout.prevExercise': 'Previous exercise',
+  'workout.crewNow': (n: number) => `${n} from your crew training now`,
+  'workout.crewTitle': 'Your crew right now',
   'workout.exercises': 'Exercises',
   'workout.target': (plan: string, rest: string) => `Target ${plan} · rest ${rest}`,
   'workout.targetSuperset': (plan: string, next: string) => `Target ${plan} · then ${next}, no rest`,

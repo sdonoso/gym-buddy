@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import { useT } from '../i18n';
@@ -197,5 +198,38 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         </div>
       )}
     </ConfirmContext.Provider>
+  );
+}
+
+/** Bottom sheet with a backdrop; closes on backdrop tap or Escape. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  // Rendered at the page root so a sheet opened from the dark header keeps the light theme.
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="row between">
+          <p className="sheet-msg" style={{ margin: 0 }}>
+            {title}
+          </p>
+          <CloseButton onClick={onClose} />
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  const { t } = useT();
+  return (
+    <button className="icon-btn" aria-label={t('common.close')} onClick={onClick} autoFocus>
+      <Icon name="x" size={22} />
+    </button>
   );
 }

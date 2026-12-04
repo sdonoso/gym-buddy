@@ -1369,3 +1369,102 @@ textarea.input {
   border: 1.5px solid var(--line);
   border-radius: var(--r-lg);
 }
+
+/* Workout: where am I (replaces the exercise chips) */
+.ex-bar {
+  display: flex;
+  gap: 4px;
+}
+.ex-bar span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--on-dark-line);
+  overflow: hidden;
+}
+.ex-bar span.on {
+  background: var(--on-dark-chip);
+}
+.ex-bar i {
+  display: block;
+  height: 100%;
+  background: var(--on-dark);
+}
+.ex-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -6px -10px 0;
+}
+.hero .ex-nav .icon-btn {
+  color: var(--on-dark);
+}
+.hero .ex-nav .icon-btn:disabled {
+  opacity: 0.3;
+}
+.ex-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--on-dark-fill);
+  color: var(--on-dark);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.crew-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--on-dark-fill);
+  color: var(--on-dark);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ex-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.ex-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+}
+.ex-list button.on {
+  background: var(--card);
+  font-weight: 600;
+}
+.ex-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--chip-line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.sheet {
+  color: var(--ink);
+}
