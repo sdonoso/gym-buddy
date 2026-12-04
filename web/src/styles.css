@@ -285,6 +285,30 @@ button.card {
 .feature .chev {
   margin-top: auto;
 }
+/* A link whose tap area is the whole card (the card itself is not a link). */
+.feature .stretched {
+  color: inherit;
+  text-decoration: none;
+}
+.feature .stretched::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.feature .body {
+  position: static;
+}
+.feature .body > * {
+  position: relative;
+  z-index: 1;
+}
+.feature .body > .stretched {
+  position: static;
+}
+.feature .above {
+  z-index: 2;
+}
 
 /* Dark header that rounds into the page (workout, summary). */
 .hero {

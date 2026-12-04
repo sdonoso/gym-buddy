@@ -119,12 +119,17 @@ export default function HomePage() {
       ) : (
         routine && (
           <>
-            {routines.length > 1 && (
+            {(routines.length > 1 || !routine.isOwner) && (
               <div className="row between">
-                <span className="small muted ellipsis">{routine.name}</span>
-                <button className="link-btn" onClick={() => setPicking(!picking)} aria-expanded={picking}>
-                  {t('home.changeRoutine')}
-                </button>
+                <span className="small muted ellipsis">
+                  {routine.name}
+                  {!routine.isOwner && ` · ${t('routines.by', routine.ownerName)}`}
+                </span>
+                {routines.length > 1 && (
+                  <button className="link-btn" onClick={() => setPicking(!picking)} aria-expanded={picking}>
+                    {t('home.changeRoutine')}
+                  </button>
+                )}
               </div>
             )}
             {picking && (
@@ -146,17 +151,14 @@ export default function HomePage() {
               const isNext = i === nextIdx;
               const last = lastFor(d);
               const empty = d.exercises.length === 0;
+              // Tapping the card shows the day; only the Start button starts the workout.
               return (
-                <button
-                  key={d.id}
-                  className={`card feature ${isNext ? 'dark' : ''}`}
-                  onClick={() => start(d)}
-                  disabled={empty || starting !== null}
-                  aria-label={`${t('home.start')} ${d.name}`}
-                >
+                <div key={d.id} className={`card feature ${isNext ? 'dark' : ''}`}>
                   <div className="body">
                     {isNext && <span className="label-caps muted">{t('home.upNext')}</span>}
-                    <span className="name">{d.name}</span>
+                    <Link to={`/routines/${routine.id}#day-${d.id}`} className="name stretched">
+                      {d.name}
+                    </Link>
                     <span className="small muted">
                       {empty
                         ? t('home.noExercises')
@@ -164,15 +166,22 @@ export default function HomePage() {
                     </span>
                     {last && <span className="tiny muted">{t('home.lastTime', daysAgo(last.startedAt))}</span>}
                     {!empty && (
-                      <span style={{ marginTop: 'auto', paddingTop: 10 }}>
-                        <Chev />
-                      </span>
+                      <button
+                        className={`btn small above ${isNext ? 'light' : 'primary-sm'}`}
+                        style={{ marginTop: 'auto', alignSelf: 'flex-start', minHeight: 44, padding: '0 16px' }}
+                        onClick={() => start(d)}
+                        disabled={starting !== null}
+                        aria-label={`${t('home.start')} ${d.name}`}
+                      >
+                        <Icon name="play" size={14} />
+                        {starting === d.id ? t('common.wait') : t('home.start')}
+                      </button>
                     )}
                   </div>
                   <span className="art" style={isNext ? { right: 12, bottom: 14 } : undefined}>
                     {isNext ? <TiltedBar /> : <Rack />}
                   </span>
-                </button>
+                </div>
               );
             })}
           </>

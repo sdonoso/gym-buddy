@@ -48,7 +48,7 @@ export default function RoutinesPage() {
         <>
           {mine.length === 0 && (
             <div className="empty">
-              <span>{t('routines.empty')}</span>
+              <span>{shared.length > 0 ? t('routines.emptyWithShared') : t('routines.empty')}</span>
               <Link to="/routines/new" className="btn primary">
                 <Icon name="plus" size={20} />
                 {t('routines.createFirst')}

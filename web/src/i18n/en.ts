@@ -156,6 +156,8 @@ const en = {
   'routines.title2': 'Routines',
   'routines.new': 'New routine',
   'routines.empty': 'No routines yet. Make one with days like “Day 1 · Legs” and “Day 2 · Full body”.',
+  'routines.emptyWithShared':
+    'You have no routines of your own yet. You can train with one your crew shares below, or copy it to change it.',
   'routines.createFirst': 'Create your first routine',
   'routines.private': 'Private',
   'routines.sharedWith': (crew: string) => `Shared with ${crew}`,

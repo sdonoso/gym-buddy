@@ -158,6 +158,8 @@ const es: Dict = {
   'routines.title2': 'Rutinas',
   'routines.new': 'Nueva rutina',
   'routines.empty': 'Aún no tienes rutinas. Crea una con días como “Día 1 · Piernas” y “Día 2 · Cuerpo completo”.',
+  'routines.emptyWithShared':
+    'Aún no tienes rutinas propias. Puedes entrenar con una que comparte tu crew, abajo, o copiarla para cambiarla.',
   'routines.createFirst': 'Crea tu primera rutina',
   'routines.private': 'Privada',
   'routines.sharedWith': (crew: string) => `Compartida con ${crew}`,

@@ -76,6 +76,12 @@ export default function RoutineEditor() {
     }
   }, [id, isNew]);
 
+  // Opened from a Home day card (#day-12): bring that day into view.
+  const hash = useLocation().hash;
+  useEffect(() => {
+    if (hash && routine) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hash, routine]);
+
   if (error && !draft)
     return (
       <div className="page">
@@ -176,7 +182,7 @@ export default function RoutineEditor() {
         </div>
         <ErrorNote>{error}</ErrorNote>
         {routine.days.map((d) => (
-          <section key={d.id} className="card stack">
+          <section key={d.id} id={`day-${d.id}`} className="card stack" style={{ scrollMarginTop: 16 }}>
             <div className="row between">
               <h2 className="slab" style={{ margin: 0, fontSize: 19, fontWeight: 500 }}>
                 {d.name}
